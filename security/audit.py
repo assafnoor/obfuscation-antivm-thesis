@@ -168,6 +168,9 @@ def verify_log(path: Path | str, key: Optional[bytes] = None) -> Tuple[bool, int
             uses_hmac = rec.get("alg") == "HMAC-SHA256"
             if uses_hmac and not key:
                 return False, n, f"line {lineno}: HMAC chain but no {ENV_AUDIT_KEY} provided"
+            if key and not uses_hmac:
+                # Otherwise an attacker could rewrite the log with a keyless SHA-256 chain
+                return False, n, f"line {lineno}: record is not HMAC-protected although a key is configured"
             if not hmac.compare_digest(stored, _digest(rec, key if uses_hmac else None)):
                 return False, n, f"line {lineno}: hash mismatch — record was modified"
             prev, expected_seq, n = stored, expected_seq + 1, n + 1
