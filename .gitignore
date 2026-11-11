@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+.pytest_cache/
+
+# Secrets
+.env
+
+# Malware samples & raw reports — never commit
+samples/
+extracted_samples/
+reports/
+*.exe
+*.dll
+*.bin
+
+# Datasets, caches, models, outputs
+data/*.jsonl
+data/*.h5
+data/raw/
+data/processed/
+*.jsonl
+*.h5
+*.zip
+checkpoints/
+thesis_figures/
+*.pt
+*.pth
+*.log
+
+# OS / editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

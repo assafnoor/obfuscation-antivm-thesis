@@ -1,0 +1,146 @@
+# Anti-VM Detector — AI-based detection of VM-evasion in malware from CAPE sandbox behaviour
+
+Detects whether a Windows sample **checks if it is running inside a virtual machine and changes its behaviour** (exits, sleeps, hides its payload). The system runs the sample in **CAPE Sandbox**, extracts behavioural features from the API traces — **HATA** (heuristic API-level taint approximation) and **CEDBA** (cross-environment differential behavioural analysis) — and classifies it with **HybridAntiVMDetector**, a Transformer + MLP model.
+
+Master's thesis project · Mordovia State University (МГУ им. Н.П. Огарёва) · Direction 02.04.02
+
+---
+
+## نظرة سريعة
+
+نظام لكشف تقنيات Anti-VM في البرمجيات الخبيثة اعتماداً على سلوكها داخل CAPE Sandbox: نشغّل العيّنة في ثلاث بيئات (VM عادية، VM مقوّاة، بيئة تحاكي جهازاً حقيقياً)، نستخرج 49 ميزة من تتبّع استدعاءات الـAPI (سلاسل probe → sink عبر HATA، والفروقات بين البيئات عبر CEDBA) مع تسلسل الـAPI نفسه، ثم يصنّفها نموذج هجين Transformer + MLP.
+
+---
+
+## How it works
+
+```
+ Binary ──► Static triage (entropy, PE, packer, Anti-VM strings)
+              │
+              ▼
+        CAPE Sandbox — same sample in 3 environments
+        ┌──────────────┬──────────────────┬────────────────────────┐
+        │ env_vanilla  │ env_hardened     │ env_baremetal_mimic    │
+        │ default VM   │ randomized MAC,  │ VM artefacts disabled, │
+        │ artefacts    │ BIOS, RDTSC…     │ real hardware values   │
+        └──────┬───────┴────────┬─────────┴───────────┬────────────┘
+               ▼                ▼                     ▼
+        HATA: probe → sink taint chains        CEDBA: divergence between
+        (CPUID, registry, timing, process       the three API traces
+        enumeration, disk/file/network probes)  (who exits early, who reaches
+               │                                the payload, edit distance)
+               └──────────────┬───────────────────────┘
+                              ▼
+          49 tabular features  +  API-call sequence (≤ 512 calls)
+                              ▼
+          HybridAntiVMDetector:  Transformer encoder (sequence)
+                                 + residual MLP (tabular) → fusion → P(anti-VM)
+                              ▼
+                  Verdict + explanation (which probes, which chains, which env)
+```
+
+![pipeline](docs/antivm_detection_pipeline.png)
+
+### Features (49)
+
+| Group | # | Examples |
+|---|---|---|
+| Taint chains (HATA) | 8 | `taint_chain_count`, `taint_chain_to_exit`, `max_chain_confidence`, `fastest_probe_to_sink_ms` |
+| Probe statistics | 9 | hypervisor / registry / timing / system-info / process-enum / disk / file / network probe counts |
+| VM artefact hits | 3 | `vm_registry_hits`, `vm_file_hits`, `vm_process_hits` |
+| Causal pair rates | 3 | `probe_leads_to_exit_rate`, `probe_leads_to_payload_rate` |
+| Timing + differential (CEDBA) | 26 | sleep/timing calls, early termination, per-environment-pair divergence (×3), `any_environment_aware` |
+
+Full definitions: [`docs/GUIDE.md` §11](docs/GUIDE.md).
+
+### Model & training
+
+* **Sequence branch:** token embedding (128) + sinusoidal positions → 4 pre-LayerNorm Transformer encoder layers (4 heads) → `[CLS]` pooling.
+* **Tabular branch:** two Linear-LayerNorm-GELU blocks with a residual projection.
+* **Fusion:** concatenation → MLP → 2 logits.
+* **Training (`models/train.py`):** JSONL is streamed into an HDF5 feature cache (works on large datasets), Focal Loss (γ = 2) + `WeightedRandomSampler` for class imbalance, gradient accumulation, early stopping, and a decision threshold calibrated on the validation set.
+
+## Repository layout
+
+```
+├── config.py                 All constants: CAPE URL/token (env vars), environments, API lists, thresholds, training params
+├── pipeline.py               End-to-end inference: live CAPE submission or pre-saved reports → verdict
+├── demo.py                   Full demo without CAPE: synthetic data → train → evaluate → feature importance
+├── core/
+│   ├── cape_client.py          CAPE REST API client (submit to the 3 environments, fetch reports)
+│   ├── static_triage.py        Entropy, PE parsing, packer and Anti-VM string detection
+│   ├── taint_approximator.py   HATA — probe → sink chains from API traces
+│   └── differential_analyzer.py CEDBA — cross-environment divergence
+├── models/
+│   ├── detector.py             HybridAntiVMDetector (Transformer + MLP)
+│   └── train.py                Training, evaluation, checkpointing
+├── data/
+│   ├── avast_cape_processor.py Avast-CTU CAPEv2 reports → labelled 3-environment samples
+│   ├── data_pipeline.py        Hybrid Analysis / MalwareBazaar reports → 3-environment samples → dataset (download/convert/stats/full)
+│   ├── hybrid_downloader.py    Sample download from MalwareBazaar + Hybrid Analysis
+│   └── Collect_Malware_Samples.py  Minimal MalwareBazaar downloader by tag
+├── utils/
+│   ├── data_generator.py       Synthetic CAPE-like traces with 6 Anti-VM profiles
+│   ├── cape_converter.py       Raw CAPE reports → training JSONL; dataset stats
+│   ├── evaluator.py            AUC/F1/AP, confusion matrix per family, permutation importance, SHAP, threshold analysis
+│   ├── ablation.py             Ablation: full / no CEDBA / no HATA / tabular-only / sequence-only
+│   └── thesis_figures.py       Figures for the thesis
+└── docs/
+    ├── GUIDE.md                Complete guide: setup, both execution paths, configuration, dataset format, troubleshooting
+    └── antivm_detection_pipeline.(png|drawio)
+```
+
+## Quick start
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+**Path A — no CAPE needed (synthetic data):**
+
+```bash
+python demo.py --samples 100 --epochs 5              # quick functional test
+python demo.py                                       # full demo (300 samples)
+
+# or step by step
+python utils/data_generator.py --n-antivm 400 --n-benign 400 --output data/synthetic_dataset.jsonl
+python models/train.py data/synthetic_dataset.jsonl
+python utils/ablation.py --data data/synthetic_dataset.jsonl
+python utils/thesis_figures.py
+```
+
+**Path B — real reports (Avast-CTU Public CAPEv2 dataset):**
+
+```bash
+# one report per sample → synthesizes the hardened / bare-metal variants and labels them
+python data/avast_cape_processor.py full --input extracted_samples/ --output data/
+python data/avast_cape_processor.py stats --data data/dataset.jsonl
+python models/train.py data/dataset.jsonl
+```
+
+**Path C — live CAPE:**
+
+```bash
+export CAPE_API_URL=http://<cape-host>:8000
+export CAPE_API_TOKEN=...
+export MB_API_KEY=...            # MalwareBazaar, for sample collection
+export HYBRID_API_KEY=...        # Hybrid Analysis (optional)
+python pipeline.py --binary sample.exe
+python pipeline.py --reports reports/<sha256>/ --no-cape   # offline, from saved reports
+```
+
+Step-by-step details for every path are in [`docs/GUIDE.md` §7](docs/GUIDE.md).
+
+## Results and limitations
+
+* On **synthetic** data the model separates the classes perfectly (AUC = 1.0). This validates the pipeline end to end; it is **not** an estimate of real-world performance.
+* The Avast-CTU dataset contains a single CAPE report per sample; the hardened and bare-metal environments are **synthesized** from it (`EnvironmentSynthesizer`), and labels come from behavioural heuristics, not ground truth. Real three-environment CAPE runs are needed for a definitive evaluation.
+
+## Safety
+
+Defensive malware-analysis research. The scripts in `data/` can download **live malware** (password-protected archives) — run them only inside an isolated analysis VM. API keys are read from environment variables only; never commit them.
+
+## License
+
+No license has been chosen yet; until one is added, all rights are reserved by the author.
