@@ -598,10 +598,14 @@ python utils/data_generator.py \
 #### Step A-4: Run Training Only
 
 ```bash
-python -m models.train data/synthetic_dataset.jsonl
+ANTIVM_ROLE=ml_engineer python -m models.train data/synthetic_dataset.jsonl
 ```
 
-Saves the best model to `checkpoints/best_model.pt`.
+Saves the best model to `checkpoints/best_model.pt` (+ `best_model.pt.manifest.json`).
+
+> **Security (ЛР 3):** training requires the ML-engineer role, and the checkpoint is written
+> together with `best_model.pt.manifest.json` (SHA-256, optional Ed25519 signature).
+> See [`docs/security/`](security/README.md).
 
 ---
 
@@ -630,8 +634,8 @@ python utils/thesis_figures.py \
 #### Step A-7: Run Offline Inference on Specific Samples
 
 ```bash
-# Using pre-saved CAPE reports in a directory
-python pipeline.py \
+# Using pre-saved CAPE reports in a directory (requires the analyst role)
+ANTIVM_ROLE=analyst python pipeline.py \
     --reports  data/sample_reports/ \
     --model    checkpoints/best_model.pt \
     --features checkpoints/feature_names.json \
@@ -797,7 +801,7 @@ Expected output:
 #### Step B-7: Train on Real Data
 
 ```bash
-python -m models.train data/dataset.jsonl
+ANTIVM_ROLE=ml_engineer python -m models.train data/dataset.jsonl
 ```
 
 Training output:
@@ -871,13 +875,15 @@ Results are printed and saved to `checkpoints/ablation/ablation_results.json`.
 #### Step B-10: Analyze a New Binary with Live CAPE
 
 ```bash
-python pipeline.py \
+ANTIVM_ROLE=analyst python pipeline.py \
     --binary   /path/to/suspicious.exe \
     --model    checkpoints/best_model.pt \
     --features checkpoints/feature_names.json
 ```
 
 Output is printed as formatted JSON including verdict, confidence, techniques, taint chains, and explanation.
+Only PE files up to `ANTIVM_MAX_SAMPLE_BYTES` (64 MiB) are accepted; the model is loaded only if it matches
+its manifest; every step is written to the audit log `logs/audit.jsonl` (see [`docs/security/`](security/README.md)).
 
 ---
 

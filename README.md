@@ -79,6 +79,10 @@ Full definitions: [`docs/GUIDE.md` §11](docs/GUIDE.md).
 │   ├── data_pipeline.py        Hybrid Analysis / MalwareBazaar reports → 3-environment samples → dataset (download/convert/stats/full)
 │   ├── hybrid_downloader.py    Sample download from MalwareBazaar + Hybrid Analysis
 │   └── Collect_Malware_Samples.py  Minimal MalwareBazaar downloader by tag
+├── security/                 Security controls from ЛР 1–3 (validation, sanitizer, integrity, audit, access policy)
+├── tests/                    Security test-suite (pytest)
+├── fuzz/                     Atheris harnesses + seed corpora (nightly)
+├── scripts/                  CI quality gates: SCA with exceptions register, model check
 ├── utils/
 │   ├── data_generator.py       Synthetic CAPE-like traces with 6 Anti-VM profiles
 │   ├── cape_converter.py       Raw CAPE reports → training JSONL; dataset stats
@@ -105,7 +109,7 @@ python demo.py                                       # full demo (300 samples)
 
 # or step by step
 python utils/data_generator.py --n-antivm 400 --n-benign 400 --output data/synthetic_dataset.jsonl
-python -m models.train data/synthetic_dataset.jsonl
+ANTIVM_ROLE=ml_engineer python -m models.train data/synthetic_dataset.jsonl
 python utils/ablation.py --data data/synthetic_dataset.jsonl
 python utils/thesis_figures.py
 ```
@@ -116,21 +120,39 @@ python utils/thesis_figures.py
 # one report per sample → synthesizes the hardened / bare-metal variants and labels them
 python data/avast_cape_processor.py full --input extracted_samples/ --output data/
 python data/avast_cape_processor.py stats --data data/dataset.jsonl
-python -m models.train data/dataset.jsonl
+ANTIVM_ROLE=ml_engineer python -m models.train data/dataset.jsonl
 ```
 
 **Path C — live CAPE:**
 
 ```bash
-export CAPE_API_URL=http://<cape-host>:8000
+export CAPE_API_URL=https://<cape-host>:8000   # plain http to a remote host is refused while a token is set
 export CAPE_API_TOKEN=...
 export MB_API_KEY=...            # MalwareBazaar, for sample collection
 export HYBRID_API_KEY=...        # Hybrid Analysis (optional)
+export ANTIVM_ROLE=analyst       # access matrix: who may submit samples / read verdicts
 python pipeline.py --binary sample.exe
 python pipeline.py --reports reports/<sha256>/ --no-cape   # offline, from saved reports
 ```
 
 Step-by-step details for every path are in [`docs/GUIDE.md` §7](docs/GUIDE.md).
+
+> **Known issue:** `demo.py` still targets the previous training API (`AntiVMDataset`,
+> `FeatureExtractor.extract_all`) and fails at import with the current `models/train.py`.
+> Use Path A step by step until it is updated.
+
+## Security
+
+The security labs (ЛР 1–3: threat model, security architecture, access-control matrix and
+SSDLC) are applied to this code base — see **[`docs/security/`](docs/security/README.md)**.
+
+* `security/` — sample validation, CAPE-report sanitizer, signed model manifests with safe
+  `torch.load`, hash-chained audit log, deny-by-default role/attribute access control.
+* `.github/workflows/security.yml` — eight quality gates: secrets, locked build, SAST, SCA + SBOM,
+  tests and fuzzing, model check, signing and verification of releases.
+* `python -m pytest` runs the security test-suite (including one test per cell of the access matrix).
+
+Report vulnerabilities as described in [`SECURITY.md`](SECURITY.md).
 
 ## Results and limitations
 
@@ -139,7 +161,7 @@ Step-by-step details for every path are in [`docs/GUIDE.md` §7](docs/GUIDE.md).
 
 ## Safety
 
-Defensive malware-analysis research. The scripts in `data/` can download **live malware** (password-protected archives) — run them only inside an isolated analysis VM. API keys are read from environment variables only; never commit them.
+Defensive malware-analysis research. The scripts in `data/` can download **live malware** (password-protected archives) — run them only inside an isolated analysis VM. `Collect_Malware_Samples.py` keeps samples as encrypted ZIPs unless `--extract` is given. API keys are read from environment variables only; never commit them.
 
 ## License
 
