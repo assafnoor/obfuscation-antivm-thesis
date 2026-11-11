@@ -598,7 +598,7 @@ python utils/data_generator.py \
 #### Step A-4: Run Training Only
 
 ```bash
-python models/train.py data/synthetic_dataset.jsonl
+python -m models.train data/synthetic_dataset.jsonl
 ```
 
 Saves the best model to `checkpoints/best_model.pt`.
@@ -797,7 +797,7 @@ Expected output:
 #### Step B-7: Train on Real Data
 
 ```bash
-python models/train.py data/dataset.jsonl
+python -m models.train data/dataset.jsonl
 ```
 
 Training output:

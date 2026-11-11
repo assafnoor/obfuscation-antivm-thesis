@@ -105,7 +105,7 @@ python demo.py                                       # full demo (300 samples)
 
 # or step by step
 python utils/data_generator.py --n-antivm 400 --n-benign 400 --output data/synthetic_dataset.jsonl
-python models/train.py data/synthetic_dataset.jsonl
+python -m models.train data/synthetic_dataset.jsonl
 python utils/ablation.py --data data/synthetic_dataset.jsonl
 python utils/thesis_figures.py
 ```
@@ -116,7 +116,7 @@ python utils/thesis_figures.py
 # one report per sample → synthesizes the hardened / bare-metal variants and labels them
 python data/avast_cape_processor.py full --input extracted_samples/ --output data/
 python data/avast_cape_processor.py stats --data data/dataset.jsonl
-python models/train.py data/dataset.jsonl
+python -m models.train data/dataset.jsonl
 ```
 
 **Path C — live CAPE:**

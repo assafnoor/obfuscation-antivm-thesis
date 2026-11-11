@@ -5,4 +5,5 @@ requests>=2.31.0
 pefile>=2023.2.7
 matplotlib>=3.7.0
 h5py>=3.9.0
-hdf5plugin          
+hdf5plugin
+pyzipper>=0.3.6
