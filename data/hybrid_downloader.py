@@ -3,8 +3,12 @@ import json
 import time
 import os
 import argparse
+import sys
 from pathlib import Path
 from typing import Optional, Dict, List
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # repo root → security/
+from security.input_validation import ValidationError, sample_dir as validated_sample_dir  # noqa: E402
 
 # =========================
 # Configuration
@@ -241,7 +245,8 @@ def save_report_cape_style(
             label.txt           ← "1" or "0"
     """
     # Create hash directory
-    hash_dir = output_dir / file_hash
+    # file_hash comes from MalwareBazaar → validate before using it as a path (CWE-22)
+    hash_dir = validated_sample_dir(output_dir, file_hash)
     hash_dir.mkdir(parents=True, exist_ok=True)
 
     # Save report as env_vanilla.json
@@ -319,7 +324,12 @@ def download_reports(
         print(f"\n[{i+1}/{len(hashes)}] {file_hash[:16]}...")
 
         # Skip if already exists
-        hash_dir = output_dir / file_hash
+        try:
+            hash_dir = validated_sample_dir(output_dir, file_hash)
+        except ValidationError as exc:
+            log("WARNING", f"Invalid hash from source, skipped: {exc}")
+            stats.skipped += 1
+            continue
         if (hash_dir / "env_vanilla.json").exists():
             log("SKIP", "Already exists")
             stats.skipped += 1

@@ -34,6 +34,7 @@ import time
 import hashlib
 import random
 import argparse
+import getpass
 import logging
 import copy
 from pathlib import Path
@@ -42,6 +43,9 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 
 import requests
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # repo root → security/
+from security.input_validation import ValidationError, sample_dir as validated_sample_dir  # noqa: E402
 
 # ════════════════════════════════════════════════════════════════════
 #  SECURITY: لا keys مباشرة في الكود — متغيرات بيئة فقط
@@ -53,8 +57,8 @@ def _get_key(env_var: str, service: str) -> str:
     if not key:
         print(f"\n[!] مفتاح {service} غير موجود في متغيرات البيئة.")
         print(f"    نفّذ: export {env_var}='مفتاحك'")
-        print(f"    أو أدخله الآن (لن يُحفظ): ", end="")
-        key = input().strip()
+        # getpass: the key is not echoed to the terminal / screen recordings
+        key = getpass.getpass("    أو أدخله الآن (لن يُحفظ ولن يظهر على الشاشة): ").strip()
     if not key:
         raise ValueError(f"مفتاح {service} مطلوب ولم يُوفَّر.")
     return key
@@ -1037,7 +1041,8 @@ def save_cape_style(
             quality_score, sha256[:16]
         )
 
-    sample_dir = output_dir / sha256
+    # sha256 comes from an external API → validate before using it as a path (CWE-22)
+    sample_dir = validated_sample_dir(output_dir, sha256)
     sample_dir.mkdir(parents=True, exist_ok=True)
 
     for env_name, report in [
@@ -1189,7 +1194,12 @@ def run_download(args):
 
         print(f"\n[{i+1}/{len(hashes)}] {sha256[:20]}... ({family})")
 
-        sample_dir = args.output / sha256
+        try:
+            sample_dir = validated_sample_dir(args.output, sha256)
+        except ValidationError as exc:
+            log.warning("  ✗ hash غير صالح من المصدر — تخطّي: %s", exc)
+            skipped += 1
+            continue
         if (sample_dir / "env_vanilla.json").exists():
             log.info("  ⏭ موجود مسبقاً — تخطّي")
             skipped += 1

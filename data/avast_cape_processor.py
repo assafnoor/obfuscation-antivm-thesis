@@ -29,6 +29,9 @@ from pathlib import Path
 from typing import Dict, List, Tuple, Optional
 from collections import Counter
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # repo root → security/
+from security.input_validation import ValidationError, safe_child  # noqa: E402
+
 # ════════════════════════════════════════════════════════════════════
 #  LOGGING
 # ════════════════════════════════════════════════════════════════════
@@ -149,7 +152,8 @@ def fmt_ts(seconds: float) -> str:
 
 def stable_seed(sha256: str) -> int:
     """seed حتمي عبر MD5."""
-    return int(hashlib.md5(sha256.encode()).hexdigest()[:8], 16)
+    # Not a security use: MD5 only derives a deterministic RNG seed.
+    return int(hashlib.md5(sha256.encode(), usedforsecurity=False).hexdigest()[:8], 16)
 
 
 # ════════════════════════════════════════════════════════════════════
@@ -896,7 +900,7 @@ def save_sample(
     """
     ✅ تنظيف .tmp files قبل الكتابة لتفادي مخلفات عمليات فاشلة
     """
-    d = output_dir / sha256
+    d = safe_child(output_dir, sha256)          # CWE-22: name must stay inside output_dir
     d.mkdir(parents=True, exist_ok=True)
 
     env_map = [
@@ -1077,7 +1081,12 @@ def cmd_process(args) -> None:
     for i, json_path in enumerate(reports):
         total += 1
         sha256  = json_path.stem.lower()
-        out_dir = args.output / sha256
+        try:
+            out_dir = safe_child(args.output, sha256)
+        except ValidationError as exc:
+            log.warning("تخطّي %s: %s", json_path.name, exc)
+            skipped += 1
+            continue
 
         if (out_dir / "label.txt").exists() and not getattr(args, "force", False):
             skipped += 1
