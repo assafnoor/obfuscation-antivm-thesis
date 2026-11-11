@@ -1,0 +1,9 @@
+{
+  "_comment": "Quality gate 6 (ЛР 3, Таблица 11). Thresholds for the synthetic CI benchmark; they guard against regressions of the pipeline, they are not real-world accuracy claims. Changing them needs security-owner approval (CODEOWNERS).",
+  "samples_per_class": 60,
+  "holdout_per_class": 30,
+  "min_test_auc": 0.95,
+  "min_test_f1": 0.90,
+  "noise_rate": 0.2,
+  "max_auc_drop_under_noise": 0.10
+}

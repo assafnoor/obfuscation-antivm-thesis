@@ -1,0 +1,7 @@
+# Security tooling for CI and local checks (ЛР 3, конвейер CI/CD). Pinned.
+# Not needed to run the detector itself.
+bandit[toml]==1.9.4        # gate 3 — SAST
+semgrep==1.185.0           # gate 3 — project coding rules in .semgrep/
+pip-audit==2.10.1          # gate 4 — known vulnerabilities in dependencies
+cyclonedx-bom==8.0.1       # gate 4/7 — SBOM (CycloneDX)
+atheris==3.1.0             # gate 5 — nightly coverage-guided fuzzing (fuzz/)

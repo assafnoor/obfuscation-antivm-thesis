@@ -1,0 +1,16 @@
+# Реестр исключений контрольных точек — ЛР 3, Таблица 5 («Реестр исключений»).
+#
+# A known vulnerability may be accepted temporarily ONLY with a reason, an owner
+# and an expiry date. scripts/pip_audit_gate.py passes active entries to
+# pip-audit as --ignore-vuln; an expired entry is ignored, so the gate fails
+# again until the dependency is fixed or the exception is renewed.
+#
+# Changes to this file require approval of the security owner (.github/CODEOWNERS).
+#
+# Format (one per line):
+#   <VULN-ID> | <expires YYYY-MM-DD> | <owner> | <reason>
+#
+# Example:
+#   GHSA-xxxx-xxxx-xxxx | 2026-12-31 | @security-owner | not reachable: function never called; upgrade blocked by torch
+#
+# (no active exceptions)

@@ -1,0 +1,5 @@
+{"behavior": {"processes": [{"pid": 1, "calls": [
+ {"api": "RegOpenKeyExA", "arguments": [{"name": "SubKey", "value": "HARDWARE\\ACPI\\DSDT\\VBOX__"}], "return_value": "0", "timestamp": "2024-01-15 12:00:00.100"},
+ {"api": "GetTickCount", "arguments": [], "timestamp": "2024-01-15 12:00:00.150"},
+ {"api": "ExitProcess", "arguments": [{"name": "uExitCode", "value": 0}], "timestamp": "2024-01-15 12:00:00.200"}]}],
+ "summary": {"executed_commands": ["vmtoolsd.exe"]}}}

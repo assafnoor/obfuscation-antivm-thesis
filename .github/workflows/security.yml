@@ -1,0 +1,191 @@
+# Конвейер CI/CD с контрольными точками безопасности — ЛР 3, раздел 4, Таблица 11.
+#
+#   КТ 1  secrets        gitleaks over the full git history
+#   КТ 2  build          pinned, hash-checked dependencies (requirements.lock)
+#   КТ 3  SAST           Bandit (HIGH blocks) + project Semgrep rules (ERROR blocks)
+#   КТ 4  SCA + SBOM     pip-audit with the exceptions register; CycloneDX SBOM
+#   КТ 5  tests + fuzz   pytest incl. access-matrix and seeded fuzz tests
+#   КТ 6  model check    train on the benchmark, block on metric / robustness regression
+#   КТ 7  sign + release tags only: Ed25519-signed manifest + SBOM, protected environment
+#   КТ 8  deploy check   tags only: verify the signature as an inference host would
+#
+# Coverage-guided (Atheris) fuzzing runs nightly: .github/workflows/fuzz-nightly.yml
+
+name: security
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.13"
+  TORCH_VERSION: "2.14.1"
+  GITLEAKS_VERSION: "8.18.4"
+  GITLEAKS_SHA256: "ba6dbb656933921c775ee5a2d1c13a91046e7952e9d919f9bac4cec61d628e7d"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+jobs:
+  secrets:
+    name: "КТ 1 · secrets (gitleaks)"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install gitleaks (checksum-verified)
+        run: |
+          curl -sSfL -o gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum -c -
+          tar xzf gitleaks.tar.gz gitleaks
+      - name: Scan full history
+        run: ./gitleaks detect --source . --redact --no-banner -v --exit-code 1
+
+  sast:
+    name: "КТ 3 · SAST (Bandit + Semgrep)"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install tools
+        run: pip install -r requirements-dev.txt
+      - name: Bandit — block on HIGH severity
+        run: bandit -c pyproject.toml -r . -lll
+      - name: Semgrep project rules — block on ERROR
+        run: semgrep scan --config .semgrep/ --error --severity ERROR --metrics off --disable-version-check
+      - name: Full reports
+        if: always()
+        run: |
+          bandit -c pyproject.toml -r . -f json -o bandit-report.json || true
+          semgrep scan --config .semgrep/ --metrics off --disable-version-check --json -o semgrep-report.json || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sast-reports
+          path: "*-report.json"
+
+  build-test:
+    name: "КТ 2·4·5 · locked build, SCA + SBOM, tests"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: "КТ 2 — install pinned, hash-checked dependencies"
+        run: |
+          pip install --require-hashes -r requirements.lock
+          # torch: CPU build from the official index, exact version, no transitive installs
+          pip install --no-deps "torch==${TORCH_VERSION}" --index-url https://download.pytorch.org/whl/cpu
+          python -c "import torch; print('torch', torch.__version__)"
+
+      - name: Security tools (separate venv, so they do not alter the audited environment)
+        run: |
+          python -m venv .tools
+          .tools/bin/pip install -r requirements-dev.txt
+
+      - name: "КТ 4 — SCA: locked dependencies + torch (exceptions register applied)"
+        run: |
+          .tools/bin/python scripts/pip_audit_gate.py -- -r requirements.lock --require-hashes --disable-pip
+          echo "torch==${TORCH_VERSION}" > torch-requirement.txt
+          .tools/bin/python scripts/pip_audit_gate.py -- -r torch-requirement.txt --no-deps --disable-pip
+
+      - name: "КТ 4 — SBOM (CycloneDX) of the tested environment"
+        run: .tools/bin/cyclonedx-py environment "$(which python)" -o sbom.cdx.json
+
+      - name: "КТ 5 — tests (access matrix per cell, integrity, audit, seeded fuzzing)"
+        run: python -m pytest -q --junitxml=pytest-report.xml
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-test-reports
+          path: |
+            sbom.cdx.json
+            pytest-report.xml
+
+  model-gate:
+    name: "КТ 6 · model check"
+    needs: build-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install (same locked build as КТ 2)
+        run: |
+          pip install --require-hashes -r requirements.lock
+          pip install --no-deps "torch==${TORCH_VERSION}" --index-url https://download.pytorch.org/whl/cpu
+      - name: Train benchmark, check metrics and robustness to API-noise injection
+        run: python scripts/model_gate.py --workdir model_gate_work --report model_gate_report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: model-candidate
+          path: |
+            model_gate_report.json
+            model_gate_work/checkpoints/best_model.pt
+            model_gate_work/checkpoints/best_model.pt.manifest.json
+
+  release:
+    name: "КТ 7·8 · sign, verify, publish (tags only)"
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [secrets, sast, build-test, model-gate]
+    runs-on: ubuntu-latest
+    # Protected environment: configure required reviewers = security owner,
+    # so the person who trained the model cannot approve its release (SoD rule 4).
+    environment: release
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install --require-hashes -r requirements.lock
+      - uses: actions/download-artifact@v4
+        with:
+          name: model-candidate
+          path: candidate
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-test-reports
+          path: candidate
+
+      - name: "КТ 7 — sign the manifest (key exists only as a protected secret)"
+        env:
+          MODEL_SIGNING_KEY: ${{ secrets.MODEL_SIGNING_KEY }}
+        run: |
+          test -n "$MODEL_SIGNING_KEY" || { echo "::error::secret MODEL_SIGNING_KEY is not configured (see security/trust/README.md)"; exit 1; }
+          test -f candidate/sbom.cdx.json || { echo "::error::SBOM missing — release blocked"; exit 1; }
+          umask 077
+          printf '%s\n' "$MODEL_SIGNING_KEY" > "$RUNNER_TEMP/signing.key"
+          python -m security.model_integrity sign candidate/model_gate_work/checkpoints/best_model.pt --key "$RUNNER_TEMP/signing.key"
+          rm -f "$RUNNER_TEMP/signing.key"
+
+      - name: "КТ 8 — verify against the committed public key (trust anchor)"
+        run: |
+          test -f security/trust/model_signing.pub || { echo "::error::security/trust/model_signing.pub is missing"; exit 1; }
+          python -m security.model_integrity verify candidate/model_gate_work/checkpoints/best_model.pt \
+            --pubkey security/trust/model_signing.pub --require-signature
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-release-${{ github.ref_name }}
+          path: |
+            candidate/model_gate_work/checkpoints/best_model.pt
+            candidate/model_gate_work/checkpoints/best_model.pt.manifest.json
+            candidate/sbom.cdx.json
+            candidate/model_gate_report.json

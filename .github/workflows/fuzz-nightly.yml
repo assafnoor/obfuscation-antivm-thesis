@@ -1,0 +1,51 @@
+# Ночной фаззинг — ЛР 3, раздел 4: «длительный фаззинг выполняется по расписанию».
+# Coverage-guided Atheris runs against the two parsers that see attacker data:
+# static triage (PE bytes) and the report path (CAPE JSON → sanitizer → HATA/CEDBA).
+# A crash uploads the reproducer as an artifact and fails the run.
+
+name: fuzz-nightly
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: "Fuzzing time per target, seconds"
+        default: "1800"
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: static_triage
+            corpus: fuzz/corpus/static_triage
+          - target: report_pipeline
+            corpus: fuzz/corpus/report
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install (locked) + Atheris
+        run: |
+          pip install --require-hashes -r requirements.lock
+          pip install atheris==3.1.0
+      - name: Fuzz ${{ matrix.target }}
+        run: |
+          mkdir -p crashes work-corpus
+          cp -r ${{ matrix.corpus }}/. work-corpus/
+          python fuzz/fuzz_${{ matrix.target }}.py work-corpus \
+            -max_total_time=${{ github.event.inputs.seconds || '1800' }} \
+            -artifact_prefix=crashes/ -print_final_stats=1
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: crashes-${{ matrix.target }}
+          path: crashes/

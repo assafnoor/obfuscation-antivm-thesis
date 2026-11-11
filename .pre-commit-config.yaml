@@ -1,0 +1,23 @@
+# КТ 1 (pre-commit) — ЛР 3, Таблица 11. Runs before every local commit:
+#   pip install pre-commit && pre-commit install
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: detect-private-key          # Ed25519 / TLS private keys
+      - id: check-added-large-files     # keeps samples, datasets and checkpoints out of git
+        args: ["--maxkb=1024"]
+      - id: check-merge-conflict
+      - id: check-yaml
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.18.4
+    hooks:
+      - id: gitleaks                    # API keys / tokens (MB_API_KEY, CAPE_API_TOKEN, …)
+
+  - repo: https://github.com/PyCQA/bandit
+    rev: 1.7.9
+    hooks:
+      - id: bandit                      # same rule as CI gate 3: block on HIGH
+        args: ["-c", "pyproject.toml", "-lll"]
+        additional_dependencies: ["bandit[toml]"]

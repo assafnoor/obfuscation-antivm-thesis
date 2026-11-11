@@ -1,0 +1,30 @@
+# ЛР 3, Таблица 5 — матрица доступа к ресурсам процесса разработки.
+# With branch protection "Require review from Code Owners" enabled, changes to
+# these paths cannot be merged without the security owner's approval.
+#
+# NOTE: in a single-maintainer repository the author and the code owner are the
+# same person, so separation of duties (Таблица 6, rule 3) is only fully
+# effective once a second maintainer is added here.
+
+# Security controls, access policy, exceptions register, model gate thresholds
+/security/                      @assafnoor
+/scripts/                       @assafnoor
+/fuzz/                          @assafnoor
+
+# CI/CD and its quality gates (gate rules may only be changed by the security owner)
+/.github/                       @assafnoor
+/.semgrep/                      @assafnoor
+/.pre-commit-config.yaml        @assafnoor
+/pyproject.toml                 @assafnoor
+
+# Supply chain
+/requirements.txt               @assafnoor
+/requirements.lock              @assafnoor
+/requirements-lock.in           @assafnoor
+/requirements-dev.txt           @assafnoor
+
+# Code that loads models or touches untrusted input
+/pipeline.py                    @assafnoor
+/models/train.py                @assafnoor
+/core/cape_client.py            @assafnoor
+/core/static_triage.py          @assafnoor
