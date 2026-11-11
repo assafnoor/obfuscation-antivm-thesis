@@ -10,11 +10,13 @@ Handles:
 CAPE REST API reference: https://capev2.readthedocs.io/en/latest/usage/api.html
 """
 
+import os
+import re
 import time
-import json
 import logging
 from pathlib import Path
 from typing import Optional
+from urllib.parse import urlparse
 
 import requests
 
@@ -22,12 +24,23 @@ from config import (
     CAPE_API_URL, CAPE_API_TOKEN, CAPE_TIMEOUT_S,
     SANDBOX_ENVIRONMENTS
 )
+from security.input_validation import (
+    FILE_TYPE_ELF, FILE_TYPE_PE, validate_sample_file,
+)
+from security.report_sanitizer import ReportLimits, ReportSanitizer, ReportValidationError
 
 logger = logging.getLogger(__name__)
+
+_LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
+_ENV_NAME_RE = re.compile(r"^env_[a-z0-9_]{1,48}$")
 
 
 class CapeError(Exception):
     """Raised when CAPE API returns an unexpected response."""
+
+
+def _env_flag(name: str) -> bool:
+    return os.getenv(name, "").strip().lower() in ("1", "true", "yes", "on")
 
 
 class CapeClient:
@@ -38,14 +51,44 @@ class CapeClient:
         client = CapeClient()
         reports = client.analyze(Path("malware.exe"))
         # returns {env_name: report_dict, ...} for each environment
+
+    Transport security (ЛР 2, boundary Г2 — pipeline ↔ CAPE):
+        CAPE_CA_BUNDLE                CA bundle used to verify the CAPE server certificate
+        CAPE_CLIENT_CERT / _KEY       client certificate for mutual TLS
+        ANTIVM_ALLOW_INSECURE_CAPE=1  explicitly allow sending the API token over
+                                      plain HTTP to a non-loopback host (lab setups only)
+    Reports are downloaded with a size limit; their content is sanitized by the
+    consumer (pipeline / training) at boundary Г4.
     """
 
     def __init__(self, api_url: str = CAPE_API_URL, token: str = CAPE_API_TOKEN):
         self.base   = api_url.rstrip("/")
+        parsed = urlparse(self.base)
+        if parsed.scheme not in ("http", "https"):
+            raise CapeError(f"CAPE_API_URL must be http(s), got {parsed.scheme!r}")
+        if (token and parsed.scheme == "http"
+                and (parsed.hostname or "") not in _LOOPBACK_HOSTS
+                and not _env_flag("ANTIVM_ALLOW_INSECURE_CAPE")):
+            raise CapeError(
+                "refusing to send the CAPE API token over plain HTTP to a remote host; "
+                "use https:// (optionally with CAPE_CA_BUNDLE / CAPE_CLIENT_CERT) or set "
+                "ANTIVM_ALLOW_INSECURE_CAPE=1 for an isolated lab network"
+            )
+
         self.session = requests.Session()
         if token:
             self.session.headers["Authorization"] = f"Token {token}"
         self.session.headers["Accept"] = "application/json"
+
+        ca_bundle = os.getenv("CAPE_CA_BUNDLE", "").strip()
+        if ca_bundle:
+            self.session.verify = ca_bundle
+        client_cert = os.getenv("CAPE_CLIENT_CERT", "").strip()
+        client_key = os.getenv("CAPE_CLIENT_KEY", "").strip()
+        if client_cert:
+            self.session.cert = (client_cert, client_key) if client_key else client_cert
+
+        self.max_report_bytes = ReportLimits.from_env().max_file_bytes
 
     # ──────────────────────────────────────────
     #  Public interface
@@ -87,6 +130,9 @@ class CapeClient:
 
     def _submit(self, binary_path: Path, env: dict) -> int:
         """POST /tasks/create/file — returns task ID."""
+        # Boundary Г1/Г2: only validated PE/ELF files of bounded size leave this host
+        info = validate_sample_file(binary_path, allowed_types=(FILE_TYPE_PE, FILE_TYPE_ELF))
+        safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", info.path.name)[:100] or info.sha256
         url  = f"{self.base}/tasks/create/file"
         data = {
             "options": env.get("options", ""),
@@ -94,12 +140,20 @@ class CapeClient:
             "timeout": 120,
             "enforce_timeout": True,
         }
-        with binary_path.open("rb") as fh:
+        with info.path.open("rb") as fh:
             resp = self.session.post(url, data=data,
-                                     files={"file": (binary_path.name, fh)},
+                                     files={"file": (safe_name, fh)},
                                      timeout=30)
         self._check_response(resp, f"submit to {env['name']}")
-        return resp.json()["task_id"]
+        try:
+            task_id = resp.json()["task_id"]
+        except (ValueError, KeyError, TypeError) as exc:
+            raise CapeError(f"unexpected submit response from CAPE ({env['name']})") from exc
+        if isinstance(task_id, list):          # some CAPE versions return [id]
+            task_id = task_id[0] if task_id else None
+        if isinstance(task_id, bool) or not isinstance(task_id, int):
+            raise CapeError(f"CAPE returned an invalid task id: {task_id!r}")
+        return task_id
 
     def _wait_and_fetch(self, task_id: int, poll_interval: float = 10.0) -> dict:
         """
@@ -128,16 +182,35 @@ class CapeClient:
         raise CapeError(f"Task {task_id} timed out after {CAPE_TIMEOUT_S}s")
 
     def _get_task_status(self, task_id: int) -> str:
-        url  = f"{self.base}/tasks/view/{task_id}"
+        url  = f"{self.base}/tasks/view/{int(task_id)}"
         resp = self.session.get(url, timeout=15)
         self._check_response(resp, f"view task {task_id}")
-        return resp.json()["task"]["status"]
+        try:
+            status = resp.json()["task"]["status"]
+        except (ValueError, KeyError, TypeError) as exc:
+            raise CapeError(f"unexpected status response for task {task_id}") from exc
+        return str(status)[:64]
 
     def _fetch_report(self, task_id: int) -> dict:
-        url  = f"{self.base}/tasks/report/{task_id}"
-        resp = self.session.get(url, timeout=60)
-        self._check_response(resp, f"fetch report {task_id}")
-        return resp.json()
+        """Download a report with a size cap (CWE-400); content is sanitized by the consumer."""
+        url  = f"{self.base}/tasks/report/{int(task_id)}"
+        with self.session.get(url, timeout=60, stream=True) as resp:
+            self._check_response(resp, f"fetch report {task_id}")
+            declared = resp.headers.get("Content-Length", "")
+            if declared.isdigit() and int(declared) > self.max_report_bytes:
+                raise CapeError(f"report {task_id} is {declared} bytes, limit {self.max_report_bytes}")
+            buf = bytearray()
+            for chunk in resp.iter_content(chunk_size=1 << 16):
+                buf.extend(chunk)
+                if len(buf) > self.max_report_bytes:
+                    raise CapeError(f"report {task_id} exceeds {self.max_report_bytes} bytes")
+        try:
+            report = ReportSanitizer.parse_json_bytes(bytes(buf))
+        except ReportValidationError as exc:
+            raise CapeError(f"report {task_id}: {exc}") from exc
+        if not isinstance(report, dict):
+            raise CapeError(f"report {task_id} is not a JSON object")
+        return report
 
     @staticmethod
     def _check_response(resp: requests.Response, action: str) -> None:
@@ -165,11 +238,30 @@ def load_reports_from_disk(reports_dir: Path) -> dict:
 
     Returns:
         { env_name: report_dict }
+
+    Only files named env_<name>.json are read, each up to the report size
+    limit (ANTIVM_MAX_REPORT_BYTES). Unreadable files are skipped with a
+    warning; the caller sanitizes the content (boundary Г4).
     """
+    limit = ReportLimits.from_env().max_file_bytes
     results = {}
     for json_file in sorted(reports_dir.glob("*.json")):
         env_name = json_file.stem  # e.g. "env_vanilla"
-        with json_file.open() as fh:
-            results[env_name] = json.load(fh)
+        if not _ENV_NAME_RE.match(env_name) or not json_file.is_file():
+            logger.warning("Skipping %s: not an env_<name>.json report", json_file.name)
+            continue
+        size = json_file.stat().st_size
+        if size > limit:
+            logger.warning("Skipping %s: %d bytes exceeds limit %d", json_file.name, size, limit)
+            continue
+        try:
+            report = ReportSanitizer.parse_json_bytes(json_file.read_bytes())
+        except ReportValidationError as exc:
+            logger.warning("Skipping %s: %s", json_file.name, exc)
+            continue
+        if not isinstance(report, dict):
+            logger.warning("Skipping %s: not a JSON object", json_file.name)
+            continue
+        results[env_name] = report
         logger.debug("Loaded report: %s", json_file)
     return results

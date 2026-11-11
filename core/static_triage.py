@@ -20,6 +20,8 @@ from pathlib import Path
 from typing import Optional
 from dataclasses import dataclass, field
 
+from security.input_validation import ValidationError, max_sample_bytes
+
 logger = logging.getLogger(__name__)
 
 # Known packer signatures (first bytes of stub)
@@ -107,9 +109,25 @@ class StaticTriager:
     ]
 
     def analyze(self, binary_path: Path) -> StaticTriageResult:
+        """
+        Triage one file. Input is attacker-controlled (ЛР 3, requirement ТБ-2):
+        the size is checked before the file is read into memory, and malformed
+        PE structures never propagate an exception out of _analyze_pe.
+        """
         result = StaticTriageResult()
 
-        raw_bytes = binary_path.read_bytes()
+        size = Path(binary_path).stat().st_size
+        limit = max_sample_bytes()
+        if size > limit:
+            raise ValidationError(f"file is {size} bytes, triage limit is {limit}")
+
+        raw_bytes = Path(binary_path).read_bytes()
+        return self.analyze_bytes(raw_bytes, result)
+
+    def analyze_bytes(self, raw_bytes: bytes,
+                      result: Optional[StaticTriageResult] = None) -> StaticTriageResult:
+        """Triage an in-memory buffer (also the entry point for fuzzing)."""
+        result = result or StaticTriageResult()
         result.overall_entropy = self._entropy(raw_bytes)
 
         # Check for known packer signatures
