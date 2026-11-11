@@ -1,0 +1,93 @@
+# Runtime access-control policy — ЛР 3, Таблица 3 (матрица контроля доступа)
+# and Таблица 4 (атрибутные условия П-1…П-8). Policy as code: changes to this
+# file go through code review and are checked by tests/test_access_control.py,
+# which compares every cell with the matrix in the lab report.
+#
+# Rule:   p, <role>, <resource>, <action>[, <condition>]
+# SoD:    sod, <role_a>, <role_b>          (roles that one account must not hold together)
+#
+# Anything not listed here is denied (deny by default).
+#
+# Actions: read, create, update, delete, execute, approve, append, read_hash
+# Conditions (security/access_control.py → CONDITIONS):
+#   own_group                      П-1  subject owns the object or is in the owner's group
+#   mgmt_network_mfa               П-3  request from the management segment with MFA
+#   integrity_verified             П-4  checkpoint hash (and signature, if required) verified
+#   retention_expired_no_incident  П-5  retention period over and no open incident
+#   author_differs                 П-6  approver is not the author of the labelling
+#   signed_job                     П-7  CAPE task is signed by the pipeline service
+
+# ── Образцы (PE/ELF) ─────────────────────────────────────────────
+p, analyst,        samples, create
+p, administrator,  samples, delete,  retention_expired_no_incident
+p, svc_pipeline,   samples, read
+p, svc_cape,       samples, read
+p, svc_cape,       samples, execute, signed_job
+
+# ── Задачи анализа ────────────────────────────────────────────────
+p, analyst,        analysis_tasks, create
+p, analyst,        analysis_tasks, read,   own_group
+p, administrator,  analysis_tasks, read
+p, administrator,  analysis_tasks, delete
+p, auditor,        analysis_tasks, read
+p, svc_pipeline,   analysis_tasks, read
+p, svc_pipeline,   analysis_tasks, update
+p, svc_cape,       analysis_tasks, read
+p, svc_cape,       analysis_tasks, update
+
+# ── Отчёты CAPE ───────────────────────────────────────────────────
+p, analyst,        cape_reports, read, own_group
+p, ml_engineer,    cape_reports, read
+p, administrator,  cape_reports, read
+p, auditor,        cape_reports, read
+p, svc_pipeline,   cape_reports, read
+p, svc_cape,       cape_reports, create
+
+# ── Признаки и вердикты ───────────────────────────────────────────
+p, analyst,        verdicts, read, own_group
+p, ml_engineer,    verdicts, read
+p, administrator,  verdicts, read
+p, auditor,        verdicts, read
+p, svc_pipeline,   verdicts, create
+
+# ── Очередь дообучения (разметка) ─────────────────────────────────
+p, analyst,        retrain_queue, create
+p, ml_engineer,    retrain_queue, read
+p, ml_engineer,    retrain_queue, approve, author_differs
+p, auditor,        retrain_queue, read
+
+# ── Обучающие датасеты ────────────────────────────────────────────
+p, ml_engineer,    datasets, read
+p, ml_engineer,    datasets, create
+p, ml_engineer,    datasets, update
+p, auditor,        datasets, read_hash
+
+# ── Контрольные точки модели ──────────────────────────────────────
+p, ml_engineer,    model_checkpoints, create
+p, ml_engineer,    model_checkpoints, read
+p, administrator,  model_checkpoints, execute, integrity_verified
+p, auditor,        model_checkpoints, read_hash
+p, svc_pipeline,   model_checkpoints, read,    integrity_verified
+
+# ── Конфигурация системы ──────────────────────────────────────────
+p, ml_engineer,    configuration, read
+p, administrator,  configuration, read
+p, administrator,  configuration, update, mgmt_network_mfa
+p, auditor,        configuration, read
+p, svc_pipeline,   configuration, read
+p, svc_cape,       configuration, read
+
+# ── Учётные записи и роли ─────────────────────────────────────────
+p, administrator,  accounts_roles, create
+p, administrator,  accounts_roles, update
+p, administrator,  accounts_roles, delete, mgmt_network_mfa
+p, auditor,        accounts_roles, read
+
+# ── Журналы аудита ────────────────────────────────────────────────
+p, auditor,        audit_logs, read
+p, svc_pipeline,   audit_logs, append
+p, svc_cape,       audit_logs, append
+
+# ── Разделение обязанностей (ЛР 3, Таблица 6, статические правила) ──
+sod, administrator, auditor
+sod, developer,     security_officer

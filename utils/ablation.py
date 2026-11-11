@@ -292,7 +292,8 @@ class AblationRunner:
                     break
 
         # Load best and evaluate on test
-        model.load_state_dict(torch.load(ckpt_path, map_location=self.device))
+        # weights_only=True: a state_dict needs no arbitrary unpickling (CWE-502)
+        model.load_state_dict(torch.load(ckpt_path, map_location=self.device, weights_only=True))
         test_m = evaluator.evaluate(test_dl)
 
         result = {

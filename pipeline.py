@@ -27,8 +27,16 @@ from models.train import FeatureExtractor
 from config import (
     VERDICT_THRESHOLD, DIFFERENTIAL_HIGH_THRESHOLD,
     MAX_SEQUENCE_LEN, TRANSFORMER_D_MODEL, TRANSFORMER_NHEAD,
-    TRANSFORMER_LAYERS, TRANSFORMER_FFN_DIM, TABULAR_HIDDEN_DIM, DROPOUT
+    TRANSFORMER_LAYERS, TRANSFORMER_FFN_DIM, TABULAR_HIDDEN_DIM, DROPOUT,
+    SANDBOX_ENVIRONMENTS,
 )
+from security.access_control import (
+    AccessController, AccessDenied, Principal, SERVICE_PIPELINE, get_controller,
+)
+from security.audit import AuditError, AuditLogger
+from security.input_validation import ValidationError, validate_sample_file
+from security.model_integrity import IntegrityError, load_verified_checkpoint
+from security.report_sanitizer import ReportSanitizer, ReportValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -61,11 +69,18 @@ class AntiVMVerdict:
     # Human-readable explanation
     explanation: str = ""
 
+    # Fault-tolerance plan (ЛР 2): set when the verdict rests on incomplete
+    # input, e.g. a missing environment makes CEDBA comparisons impossible.
+    degraded:    bool = False
+    warnings:    List[str] = field(default_factory=list)
+
     def to_json(self) -> str:
         return json.dumps({
             "sha256":       self.sha256,
             "verdict":      self.verdict,
             "confidence":   round(self.confidence, 4),
+            "degraded":     self.degraded,
+            "warnings":     self.warnings,
             "techniques":   self.techniques,
             "taint_chains": self.taint_chains,
             "differential": self.differential,
@@ -100,6 +115,7 @@ class AntiVMPipeline:
         feature_names: List[str],
         device:        str = "cpu",
         use_cape:      bool = True,
+        audit:         Optional[AuditLogger] = None,
     ):
         self.model         = model.eval().to(torch.device(device))
         self.vocab         = vocab
@@ -108,6 +124,8 @@ class AntiVMPipeline:
         self.cape          = CapeClient() if use_cape else None
         self.taint_approx  = HeuristicTaintApproximator()
         self.diff_analyzer = DifferentialAnalyzer()
+        self.audit         = audit or AuditLogger()
+        self.sanitizer     = ReportSanitizer()
 
     # ──────────────────────────────────────────
     #  Public API
@@ -123,18 +141,28 @@ class AntiVMPipeline:
         Returns:
             AntiVMVerdict with full explanation.
         """
-        sha256 = self._hash_file(binary_path)
-        logger.info("Analyzing %s (SHA256: %s)", binary_path.name, sha256[:16])
-
-        # Step 1: Dynamic analysis (multi-environment)
-        if self.cape:
-            logger.info("Submitting to CAPE sandbox…")
-            reports = self.cape.analyze(binary_path)
-        else:
+        if not self.cape:
             raise RuntimeError(
                 "CAPE client not initialized. "
                 "Use analyze_from_reports() for offline analysis."
             )
+
+        # Trust boundary Г1: type / size checks before the file is used at all
+        try:
+            info = validate_sample_file(binary_path)
+        except ValidationError as exc:
+            self.audit.record("sample_rejected", outcome="denied",
+                              actor=SERVICE_PIPELINE.user, role="svc_pipeline",
+                              file=Path(binary_path).name, reason=str(exc))
+            raise
+        sha256 = info.sha256
+        logger.info("Analyzing %s (SHA256: %s)", info.path.name, sha256[:16])
+        self.audit.record("sample_submitted", actor=SERVICE_PIPELINE.user, role="svc_pipeline",
+                          sha256=sha256, size=info.size, file_type=info.file_type)
+
+        # Step 1: Dynamic analysis (multi-environment)
+        logger.info("Submitting to CAPE sandbox…")
+        reports = self.cape.analyze(info.path)
 
         return self.analyze_from_reports(sha256, reports)
 
@@ -145,6 +173,30 @@ class AntiVMPipeline:
         Run analysis on pre-collected CAPE reports.
         Useful for: offline analysis, batch processing, testing.
         """
+        sha256 = str(sha256)[:128]
+        warnings: List[str] = []
+
+        # Trust boundary Г4: reports describe malware behaviour → untrusted input
+        reports, san_stats = self.sanitizer.sanitize_reports(reports)
+        if not reports:
+            self.audit.record("analysis_failed", outcome="failure", actor=SERVICE_PIPELINE.user,
+                              role="svc_pipeline", sha256=sha256, reason="no usable environment reports")
+            raise ReportValidationError("no usable environment reports")
+        if san_stats.modified:
+            warnings.append(f"report sanitized: {san_stats.as_dict()}")
+            self.audit.record("report_sanitized", outcome="success", actor=SERVICE_PIPELINE.user,
+                              role="svc_pipeline", sha256=sha256, **san_stats.as_dict())
+
+        # Fault tolerance: CEDBA needs every environment; flag a reduced-confidence verdict
+        expected = [e["name"] for e in SANDBOX_ENVIRONMENTS]
+        missing = [e for e in expected if e not in reports]
+        degraded = bool(missing)
+        if missing:
+            warnings.append(
+                "differential analysis incomplete — missing environment(s): "
+                + ", ".join(missing) + "; verdict has reduced confidence"
+            )
+
         # Step 2: Taint approximation
         vanilla_report = reports.get("env_vanilla", next(iter(reports.values())))
         taint_feats    = self.taint_approx.extract(vanilla_report)
@@ -196,8 +248,10 @@ class AntiVMPipeline:
         explanation  = self._build_explanation(
             verdict, anti_vm_prob, techniques, raw_chains, diff_results
         )
+        if warnings:
+            explanation += "\n\nWarnings:\n" + "\n".join(f"  ! {w}" for w in warnings)
 
-        return AntiVMVerdict(
+        result = AntiVMVerdict(
             sha256       = sha256,
             verdict      = verdict,
             confidence   = anti_vm_prob,
@@ -206,7 +260,14 @@ class AntiVMPipeline:
             differential = diff_dicts,
             features     = all_feats,
             explanation  = explanation,
+            degraded     = degraded,
+            warnings     = warnings,
         )
+        # Fail closed: if the audit record cannot be written, no verdict is returned
+        self.audit.record("analysis_completed", actor=SERVICE_PIPELINE.user, role="svc_pipeline",
+                          sha256=sha256, verdict=verdict, confidence=round(anti_vm_prob, 4),
+                          degraded=degraded, environments=sorted(reports))
+        return result
 
     # ──────────────────────────────────────────
     #  Classification
@@ -353,19 +414,53 @@ class AntiVMPipeline:
         feature_names_path: Optional[str] = None,
         device: str = "cpu",
         use_cape: bool = True,
+        audit: Optional[AuditLogger] = None,
     ) -> "AntiVMPipeline":
-        """Load a trained pipeline from checkpoint."""
-        checkpoint = torch.load(checkpoint_path, map_location=device)
+        """
+        Load a trained pipeline from checkpoint.
+
+        Trust boundary Г5 / condition П-4: the checkpoint is read once, checked
+        against its SHA-256 manifest (and Ed25519 signature when configured),
+        then deserialised with torch.load(weights_only=True). Any failure
+        raises IntegrityError and nothing is loaded.
+        """
+        audit = audit or AuditLogger()
+        try:
+            checkpoint, verification = load_verified_checkpoint(checkpoint_path, map_location=device)
+        except IntegrityError as exc:
+            try:
+                audit.record("model_integrity_failure", outcome="denied", actor=SERVICE_PIPELINE.user,
+                             role="svc_pipeline", checkpoint=Path(checkpoint_path).name, reason=str(exc))
+            except AuditError:
+                logger.error("audit log unavailable while reporting an integrity failure")
+            raise
+        AccessController(audit=audit).enforce(
+            SERVICE_PIPELINE, "model_checkpoints", "read",
+            {"integrity_verified": True},
+        )
+        audit.record("model_loaded", actor=SERVICE_PIPELINE.user, role="svc_pipeline",
+                     checkpoint=Path(checkpoint_path).name, sha256=verification.sha256,
+                     signature_verified=verification.signature_verified)
 
         vocab = APIVocabulary(vocab=checkpoint["vocab"])
 
-        # Load feature names
-        if feature_names_path:
+        # Feature names: the copy inside the checkpoint is covered by the
+        # manifest hash; an external file must agree with it.
+        ckpt_names = checkpoint.get("feature_names") or []
+        if feature_names_path and Path(feature_names_path).exists():
             with open(feature_names_path) as fh:
                 feature_names = json.load(fh)
+            if ckpt_names and list(ckpt_names) != list(feature_names):
+                raise IntegrityError(
+                    f"{feature_names_path} does not match the feature names stored in the checkpoint"
+                )
+        elif ckpt_names:
+            feature_names = list(ckpt_names)
         else:
-            # Try to infer from checkpoint
-            feature_names = checkpoint.get("feature_names", [])
+            raise FileNotFoundError(
+                f"feature names not found: {feature_names_path} is missing and the checkpoint "
+                f"has no 'feature_names' entry (retrain with this version of models/train.py)"
+            )
 
         num_tabular = len(feature_names)
 
@@ -388,6 +483,7 @@ class AntiVMPipeline:
             feature_names = feature_names,
             device        = device,
             use_cape      = use_cape,
+            audit         = audit,
         )
 
     # ──────────────────────────────────────────
@@ -417,7 +513,10 @@ if __name__ == "__main__":
         format="%(asctime)s [%(levelname)s] %(message)s"
     )
 
-    parser = argparse.ArgumentParser(description="Anti-VM detector")
+    parser = argparse.ArgumentParser(
+        description="Anti-VM detector",
+        epilog="Requires a role: ANTIVM_ROLE=analyst (see docs/security/03_access_control_ssdlc.md)",
+    )
     parser.add_argument("--binary",     help="Path to binary to analyze")
     parser.add_argument("--reports",    help="Path to pre-saved CAPE reports dir")
     parser.add_argument("--model",      default="checkpoints/best_model.pt")
@@ -425,19 +524,42 @@ if __name__ == "__main__":
     parser.add_argument("--no-cape",    action="store_true")
     args = parser.parse_args()
 
-    pipeline = AntiVMPipeline.load(
-        args.model, args.features,
-        use_cape = not args.no_cape
-    )
-
-    if args.binary:
-        result = pipeline.analyze(Path(args.binary))
-    elif args.reports:
-        reports = load_reports_from_disk(Path(args.reports))
-        sha = Path(args.reports).name
-        result = pipeline.analyze_from_reports(sha, reports)
-    else:
+    if not args.binary and not args.reports:
         print("Provide --binary or --reports")
         sys.exit(1)
+
+    # PEP: the person running the CLI must hold a role that allows the action
+    principal  = Principal.from_env()
+    controller = get_controller()
+    own        = {"owner": principal.user}      # CLI: the caller owns what they submit
+    try:
+        if args.binary:
+            controller.enforce(principal, "samples", "create")
+        else:
+            controller.enforce(principal, "cape_reports", "read", own)
+
+        pipeline = AntiVMPipeline.load(
+            args.model, args.features,
+            use_cape = not args.no_cape,
+            audit    = controller.audit,
+        )
+
+        if args.binary:
+            result = pipeline.analyze(Path(args.binary))
+        else:
+            reports = load_reports_from_disk(Path(args.reports))
+            sha = Path(args.reports).name
+            result = pipeline.analyze_from_reports(sha, reports)
+
+        controller.enforce(principal, "verdicts", "read", own)
+    except AccessDenied as exc:
+        print(f"ACCESS DENIED: {exc}", file=sys.stderr)
+        sys.exit(3)
+    except (ValidationError, ReportValidationError, IntegrityError) as exc:
+        print(f"REJECTED: {exc}", file=sys.stderr)
+        sys.exit(2)
+    except AuditError as exc:
+        print(f"AUDIT FAILURE (fail closed, no verdict issued): {exc}", file=sys.stderr)
+        sys.exit(4)
 
     print(result.to_json())

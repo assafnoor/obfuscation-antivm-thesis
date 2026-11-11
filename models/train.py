@@ -55,6 +55,8 @@ from sklearn.model_selection import train_test_split
 from core.taint_approximator import HeuristicTaintApproximator
 from core.differential_analyzer import DifferentialAnalyzer
 from models.detector import AdversarialAugmenter, APIVocabulary, HybridAntiVMDetector
+from security.model_integrity import load_verified_checkpoint, write_manifest
+from security.report_sanitizer import ReportSanitizer
 from config import (
     ACCUM_STEPS,
     BATCH_SIZE,
@@ -204,6 +206,7 @@ class FeatureExtractor:
     def __init__(self):
         self.taint_approx  = HeuristicTaintApproximator()
         self.diff_analyzer = DifferentialAnalyzer()
+        self.sanitizer     = ReportSanitizer()
         self.tabular_feature_names: List[str] = []
 
     @property
@@ -211,7 +214,12 @@ class FeatureExtractor:
         return len(self.tabular_feature_names)
 
     def extract_one(self, raw: dict) -> Optional[dict]:
-        reports = raw.get("reports", {})
+        if not isinstance(raw, dict):
+            return None
+        # Training data is built from malware reports too (boundary Г4):
+        # sanitize before the extractors see it. Identical features for
+        # well-formed reports; malformed parts are dropped, not crashed on.
+        reports, _stats = self.sanitizer.sanitize_reports(raw.get("reports", {}))
         if not reports:
             return None
 
@@ -469,6 +477,7 @@ class Trainer:
         num_tabular:    int,
         all_labels:     List[int],       # [FIX-1, FIX-3] needed for weights & sampler
         checkpoint_dir: str = MODEL_CHECKPOINT_DIR,
+        feature_names:  Optional[List[str]] = None,
     ) -> HybridAntiVMDetector:
 
         Path(checkpoint_dir).mkdir(parents=True, exist_ok=True)
@@ -533,22 +542,35 @@ class Trainer:
             )
 
             if val_metrics["auc"] > best_val_auc:
-                best_val_auc     = val_metrics["auc"]
+                best_val_auc     = float(val_metrics["auc"])
                 patience_counter = 0
+                # Only plain Python / tensor types, so the checkpoint loads with
+                # torch.load(weights_only=True). Feature names travel inside the
+                # checkpoint and are therefore covered by the manifest hash.
                 torch.save({
-                    "epoch":   epoch,
-                    "model":   model.state_dict(),
-                    "val_auc": best_val_auc,
-                    "vocab":   vocab.api_to_idx,
+                    "epoch":         epoch,
+                    "model":         model.state_dict(),
+                    "val_auc":       best_val_auc,
+                    "vocab":         vocab.api_to_idx,
+                    "feature_names": list(feature_names or []),
                 }, best_path)
-                logger.info("  ✓ Checkpoint saved (AUC=%.4f)", best_val_auc)
+                write_manifest(best_path, metadata={
+                    "epoch":        epoch,
+                    "val_auc":      round(best_val_auc, 6),
+                    "vocab_size":   vocab.size,
+                    "num_tabular":  num_tabular,
+                    "producer":     "models/train.py",
+                })
+                logger.info("  ✓ Checkpoint saved (AUC=%.4f) + manifest", best_val_auc)
             else:
                 patience_counter += 1
                 if patience_counter >= EARLY_STOPPING_PATIENCE:
                     logger.info("Early stopping at epoch %d", epoch)
                     break
 
-        checkpoint = torch.load(best_path, map_location=self.device, weights_only=False)
+        # Reload through the same verified path used at inference (CWE-502 fix:
+        # was weights_only=False, which can execute code from a crafted file).
+        checkpoint, _ = load_verified_checkpoint(best_path, map_location=self.device)
         model.load_state_dict(checkpoint["model"])
         logger.info("Training complete. Best val AUC: %.4f", best_val_auc)
         return model
@@ -757,7 +779,11 @@ class Trainer:
 #  Entry point
 # ─────────────────────────────────────────────────────────────────────────────
 
-def run_training(data_path: str, h5_path: str = HDF5_FEATURES_PATH) -> None:
+def run_training(
+    data_path: str,
+    h5_path: str = HDF5_FEATURES_PATH,
+    checkpoint_dir: str = MODEL_CHECKPOINT_DIR,
+) -> dict:
     """
     Full pipeline:
         Pass 1  extraction     O(1)  RAM
@@ -841,6 +867,8 @@ def run_training(data_path: str, h5_path: str = HDF5_FEATURES_PATH) -> None:
         vocab          = vocab,
         num_tabular    = extractor.num_tabular_features,
         all_labels     = all_labels,           # [FIX-1, FIX-3]
+        checkpoint_dir = checkpoint_dir,
+        feature_names  = extractor.tabular_feature_names,
     )
 
     # ── [FIX-4] Threshold calibration ────────────────────────────────────
@@ -855,17 +883,40 @@ def run_training(data_path: str, h5_path: str = HDF5_FEATURES_PATH) -> None:
     )
 
     # ── Pass 5: Evaluate ─────────────────────────────────────────────────
-    trainer.evaluate_test_set(
+    test_metrics = trainer.evaluate_test_set(
         model        = model,
         h5_path      = h5_path,
         test_indices = test_idx,
         vocab        = vocab,
         threshold    = best_threshold,   # [FIX-4] calibrated, not 0.5
     )
+    return {
+        "test":       {k: float(v) for k, v in test_metrics.items()},
+        "threshold":  float(best_threshold),
+        "checkpoint": str(Path(checkpoint_dir) / "best_model.pt"),
+    }
 
 
 if __name__ == "__main__":
     import sys
+    from security.access_control import AccessDenied, Principal, get_controller
+
     _data  = sys.argv[1] if len(sys.argv) > 1 else "data/dataset.jsonl"
     _cache = sys.argv[2] if len(sys.argv) > 2 else HDF5_FEATURES_PATH
-    run_training(_data, _cache)
+
+    # ЛР 3, Таблица 3: only the ML engineer reads datasets and creates checkpoints
+    _principal  = Principal.from_env()
+    _controller = get_controller()
+    try:
+        _controller.enforce(_principal, "datasets", "read")
+        _controller.enforce(_principal, "model_checkpoints", "create")
+    except AccessDenied as exc:
+        print(f"ACCESS DENIED: {exc}\nTraining requires ANTIVM_ROLE=ml_engineer", file=sys.stderr)
+        sys.exit(3)
+
+    _result = run_training(_data, _cache)
+    _controller.audit.record(
+        "model_trained", actor=_principal.user, role=_principal.role_label,
+        dataset=Path(_data).name, checkpoint=_result["checkpoint"],
+        test_auc=round(_result["test"].get("auc", 0.0), 4), threshold=_result["threshold"],
+    )
