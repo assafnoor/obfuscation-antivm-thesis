@@ -1,0 +1,46 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="Page-0" id="Page-0">
+    <mxGraphModel dx="1269" dy="-642" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="5G_wnpvETZRlnLClNOli-2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#666666;fontColor=#ffffff;" value="Binary sample&#xa;PE / ELF — packed or plain" vertex="1">
+          <mxGeometry height="60" width="220" x="709.999951171875" y="1190.00009765625" as="geometry" />
+        </mxCell>
+        <mxCell id="5G_wnpvETZRlnLClNOli-3" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0b6b57;fontColor=#ffffff;" value="Static pre-triage&#xa;Entropy · PE anomalies · packer signatures" vertex="1">
+          <mxGeometry height="70" width="380" x="629.999951171875" y="1280.00009765625" as="geometry" />
+        </mxCell>
+        <mxCell id="5G_wnpvETZRlnLClNOli-4" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#555555;fontColor=#ffffff;" value="Skip unpacking" vertex="1">
+          <mxGeometry height="60" width="170" x="529.999951171875" y="1390.00009765625" as="geometry" />
+        </mxCell>
+        <mxCell id="5G_wnpvETZRlnLClNOli-5" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#b36b00;fontColor=#ffffff;" value="Auto-unpacker" vertex="1">
+          <mxGeometry height="60" width="170" x="969.999951171875" y="1390.00009765625" as="geometry" />
+        </mxCell>
+        <mxCell id="5G_wnpvETZRlnLClNOli-6" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#4b3ca7;fontColor=#ffffff;" value="&lt;div&gt;&lt;span style=&quot;background-color: transparent; color: light-dark(rgb(255, 255, 255), rgb(18, 18, 18));&quot;&gt;CAPE sandbox — multi-environment execution&lt;/span&gt;&lt;/div&gt;&lt;div&gt;&lt;span style=&quot;background-color: transparent; color: light-dark(rgb(255, 255, 255), rgb(18, 18, 18));&quot;&gt;&lt;br&gt;&lt;/span&gt;&lt;/div&gt;&lt;div&gt;&lt;span style=&quot;background-color: transparent; color: light-dark(rgb(255, 255, 255), rgb(18, 18, 18));&quot;&gt;&lt;br&gt;&lt;/span&gt;&lt;/div&gt;&lt;div&gt;&lt;span style=&quot;background-color: transparent; color: light-dark(rgb(255, 255, 255), rgb(18, 18, 18));&quot;&gt;&lt;br&gt;&lt;/span&gt;&lt;/div&gt;&lt;div&gt;&lt;span style=&quot;background-color: transparent; color: light-dark(rgb(255, 255, 255), rgb(18, 18, 18));&quot;&gt;&lt;br&gt;&lt;/span&gt;&lt;/div&gt;&lt;div&gt;&lt;span style=&quot;background-color: transparent; color: light-dark(rgb(255, 255, 255), rgb(18, 18, 18));&quot;&gt;&lt;br&gt;&lt;/span&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="140" width="650" x="520" y="1500" as="geometry" />
+        </mxCell>
+        <mxCell id="5G_wnpvETZRlnLClNOli-7" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#5f52c6;fontColor=#ffffff;" value="Env A&#xa;Vanilla VM" vertex="1">
+          <mxGeometry height="60" width="120" x="549.999951171875" y="1550.00009765625" as="geometry" />
+        </mxCell>
+        <mxCell id="5G_wnpvETZRlnLClNOli-8" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#5f52c6;fontColor=#ffffff;" value="Env B&#xa;Hardened VM" vertex="1">
+          <mxGeometry height="60" width="120" x="749.999951171875" y="1550.00009765625" as="geometry" />
+        </mxCell>
+        <mxCell id="5G_wnpvETZRlnLClNOli-9" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#5f52c6;fontColor=#ffffff;" value="Env C&#xa;VM as bare-metal" vertex="1">
+          <mxGeometry height="60" width="140" x="949.999951171875" y="1550.00009765625" as="geometry" />
+        </mxCell>
+        <mxCell id="5G_wnpvETZRlnLClNOli-10" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#114d8a;fontColor=#ffffff;" value="Feature extraction" vertex="1">
+          <mxGeometry height="110" width="650" x="519.999951171875" y="1670.00009765625" as="geometry" />
+        </mxCell>
+        <mxCell id="5G_wnpvETZRlnLClNOli-11" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#8a3b16;fontColor=#ffffff;" value="Hybrid ML inference&#xa;Transformer · MLP · Ensemble" vertex="1">
+          <mxGeometry height="90" width="650" x="519.999951171875" y="1820.00009765625" as="geometry" />
+        </mxCell>
+        <mxCell id="5G_wnpvETZRlnLClNOli-12" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#3e7f11;fontColor=#ffffff;" value="Verdict + explanation&#xa;confidence · technique list · SHAP attribution" vertex="1">
+          <mxGeometry height="90" width="380" x="649.999951171875" y="1950.00009765625" as="geometry" />
+        </mxCell>
+        <mxCell id="5G_wnpvETZRlnLClNOli-13" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#666666;fontColor=#ffffff;" value="Analyst feedback → retrain queue" vertex="1">
+          <mxGeometry height="50" width="420" x="629.999951171875" y="2090.00009765625" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
