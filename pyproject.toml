@@ -1,0 +1,16 @@
+# Tool configuration only — the project is not packaged.
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = [
+    "ignore::DeprecationWarning:torch.*",
+    "ignore::UserWarning:torch.*",
+]
+
+[tool.bandit]
+# Quality gate 3 (ЛР 3, Таблица 11) blocks on HIGH severity findings.
+# B311 (random) is excluded on purpose: `random` is used only for synthetic
+# data generation and training-time augmentation, never for security.
+exclude_dirs = ["tests", ".venv", "venv"]
+skips = ["B311"]
