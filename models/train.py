@@ -74,19 +74,20 @@ from config import (
 
 logger = logging.getLogger(__name__)
 
-_USE_LZ4: Optional[bool] = None
+def _compression() -> dict:
+    """
+    Keyword arguments for h5py ``create_dataset`` compression.
 
-
-def _compression() -> str:
-    """Return 'lz4' if hdf5plugin is installed, else fall back to 'gzip'."""
-    global _USE_LZ4
-    if _USE_LZ4 is None:
-        try:
-            import hdf5plugin  # noqa: F401
-            _USE_LZ4 = True
-        except ImportError:
-            _USE_LZ4 = False
-    return "lz4" if _USE_LZ4 else "gzip"
+    LZ4 (via hdf5plugin) when available, otherwise gzip. h5py does not accept
+    the bare string "lz4" — the filter must be passed as hdf5plugin.LZ4(),
+    otherwise dataset creation fails with 'Compression filter "lz4" is
+    unavailable' whenever hdf5plugin is installed.
+    """
+    try:
+        import hdf5plugin
+        return dict(hdf5plugin.LZ4())
+    except ImportError:
+        return {"compression": "gzip"}
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -293,7 +294,7 @@ def build_hdf5_from_jsonl(
 
             grp.create_dataset("tabular",
                                data=feat["tabular"],
-                               compression=compress)
+                               **compress)
 
             api_bytes = np.array(
                 [s.encode("utf-8") for s in feat["api_sequence"]] or [],
@@ -356,7 +357,7 @@ def encode_tokens_in_hdf5(
             grp.create_dataset(
                 "tokens",
                 data=np.array(tokens, dtype=np.int32),
-                compression=compress,
+                **compress,
             )
             if (i + 1) % 1000 == 0:
                 logger.info("  … encoded %d / %d tokens", i + 1, num_samples)
