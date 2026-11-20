@@ -1,0 +1,82 @@
+[
+  {
+    "scenario": "Корректный контейнер",
+    "result": "ACCEPTED",
+    "message": ""
+  },
+  {
+    "scenario": "Изменён 1 бит шифртекста",
+    "result": "REJECTED",
+    "message": "DecryptionError: authentication failed at chunk 0: data modified, truncated, reordered or wrong key"
+  },
+  {
+    "scenario": "Изменён 1 бит имитовставки (тега)",
+    "result": "REJECTED",
+    "message": "DecryptionError: authentication failed at chunk 39: data modified, truncated, reordered or wrong key"
+  },
+  {
+    "scenario": "Отброшен последний фрагмент",
+    "result": "REJECTED",
+    "message": "DecryptionError: authentication failed at chunk 38: data modified, truncated, reordered or wrong key"
+  },
+  {
+    "scenario": "Удалён фрагмент из середины",
+    "result": "REJECTED",
+    "message": "DecryptionError: authentication failed at chunk 1: data modified, truncated, reordered or wrong key"
+  },
+  {
+    "scenario": "Переставлены фрагменты 0 и 1",
+    "result": "REJECTED",
+    "message": "DecryptionError: authentication failed at chunk 0: data modified, truncated, reordered or wrong key"
+  },
+  {
+    "scenario": "Дописаны данные в конец",
+    "result": "REJECTED",
+    "message": "DecryptionError: authentication failed at chunk 39: data modified, truncated, reordered or wrong key"
+  },
+  {
+    "scenario": "Подмена контейнером другой модели",
+    "result": "REJECTED",
+    "message": "DecryptionError: container belongs to another object (substitution attempt?)"
+  },
+  {
+    "scenario": "Подмена с исправленным object_id в заголовке",
+    "result": "REJECTED",
+    "message": "DecryptionError: data key unavailable: data key unwrap failed (wrong key or modified header)"
+  },
+  {
+    "scenario": "Расшифрование чужим хранилищем ключей",
+    "result": "REJECTED",
+    "message": "DecryptionError: data key unavailable: unknown key id 'kek-20261120-70895cbc'"
+  },
+  {
+    "scenario": "Превышение лимита размера открытого текста",
+    "result": "REJECTED",
+    "message": "DecryptionError: plaintext exceeds limit of 1000000 bytes"
+  },
+  {
+    "scenario": "Сбой при записи нового слота ключа (старый слот не тронут)",
+    "result": "ACCEPTED",
+    "message": ""
+  },
+  {
+    "scenario": "После ротации KEK и уничтожения старого ключа (DEK переобёрнут)",
+    "result": "ACCEPTED",
+    "message": ""
+  },
+  {
+    "scenario": "Контейнер под уничтоженным KEK (crypto-shredding)",
+    "result": "REJECTED",
+    "message": "DecryptionError: data key unavailable: key kek-20261120-70895cbc was destroyed on 2026-11-20T12:03:33+00:00"
+  },
+  {
+    "scenario": "Открытие хранилища ключей с неверной парольной фразой",
+    "result": "REJECTED",
+    "message": "KeyStoreError: key store authentication failed (wrong passphrase or modified file)"
+  },
+  {
+    "scenario": "Изменено состояние ключа в файле хранилища",
+    "result": "REJECTED",
+    "message": "KeyStoreError: key store authentication failed (wrong passphrase or modified file)"
+  }
+]
