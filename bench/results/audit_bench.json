@@ -1,0 +1,90 @@
+{
+  "environment": {
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39",
+    "cpu": "x86_64",
+    "cpus": 2,
+    "note": "each record is fsync'ed; numbers depend mostly on the storage"
+  },
+  "write": {
+    "ЛР 2": {
+      "n": 1000,
+      "mean_ms": 0.247,
+      "p50_ms": 0.213,
+      "p95_ms": 0.425,
+      "p99_ms": 0.548,
+      "records_per_s": 4034.0
+    },
+    "ЛР 5 HMAC": {
+      "n": 1000,
+      "mean_ms": 0.408,
+      "p50_ms": 0.359,
+      "p95_ms": 0.709,
+      "p99_ms": 1.001,
+      "records_per_s": 2449.4
+    },
+    "ЛР 5 + якоря": {
+      "n": 1000,
+      "mean_ms": 0.537,
+      "p50_ms": 0.492,
+      "p95_ms": 0.978,
+      "p99_ms": 1.44,
+      "records_per_s": 1859.6
+    },
+    "ЛР 5 + якоря + TCP": {
+      "n": 1000,
+      "mean_ms": 1.401,
+      "p50_ms": 1.355,
+      "p95_ms": 2.05,
+      "p99_ms": 2.417,
+      "records_per_s": 713.2
+    },
+    "ЛР 5 + якоря + mTLS": {
+      "n": 1000,
+      "mean_ms": 1.452,
+      "p50_ms": 1.413,
+      "p95_ms": 2.032,
+      "p99_ms": 2.49,
+      "records_per_s": 688.4
+    },
+    "ЛР 5 ключи ЛР 4": {
+      "n": 1000,
+      "mean_ms": 0.697,
+      "p50_ms": 0.669,
+      "p95_ms": 1.195,
+      "p99_ms": 1.47,
+      "records_per_s": 1432.2
+    }
+  },
+  "verify": {
+    "ЛР 2": {
+      "records": 10000,
+      "log_mib": 6.1,
+      "ok": true,
+      "seconds_median": 0.151,
+      "records_per_s": 66025
+    },
+    "ЛР 5 цепочка": {
+      "records": 10000,
+      "log_mib": 6.1,
+      "ok": true,
+      "seconds_median": 0.157,
+      "records_per_s": 63730
+    },
+    "ЛР 5 + якоря": {
+      "records": 10000,
+      "log_mib": 6.1,
+      "ok": true,
+      "seconds_median": 0.192,
+      "records_per_s": 52055
+    },
+    "ЛР 5 + якоря + реплика": {
+      "records": 10000,
+      "log_mib": 6.1,
+      "ok": true,
+      "seconds_median": 0.426,
+      "records_per_s": 23449
+    }
+  },
+  "record_bytes_mean": 639.9
+}

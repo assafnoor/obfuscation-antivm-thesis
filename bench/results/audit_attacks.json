@@ -1,0 +1,162 @@
+[
+  {
+    "id": "K1",
+    "attack": "Контроль: атаки нет",
+    "lr2": false,
+    "chain": false,
+    "anchors": false,
+    "replica": false,
+    "monitor": false,
+    "evidence": "—"
+  },
+  {
+    "id": "K2",
+    "attack": "Контроль: атаки нет, журнал с ротацией",
+    "lr2": null,
+    "chain": false,
+    "anchors": false,
+    "replica": false,
+    "monitor": false,
+    "evidence": "—"
+  },
+  {
+    "id": "A1",
+    "attack": "Изменение записи (вердикт) без ключа HMAC",
+    "lr2": true,
+    "chain": true,
+    "anchors": true,
+    "replica": true,
+    "monitor": true,
+    "evidence": "line 21: hash mismatch — record was modified"
+  },
+  {
+    "id": "A2",
+    "attack": "Удаление записи из середины",
+    "lr2": true,
+    "chain": true,
+    "anchors": true,
+    "replica": true,
+    "monitor": true,
+    "evidence": "line 21: sequence 22 (expected 21) — record missing or reordered"
+  },
+  {
+    "id": "A3",
+    "attack": "Перестановка двух записей",
+    "lr2": true,
+    "chain": true,
+    "anchors": true,
+    "replica": true,
+    "monitor": true,
+    "evidence": "line 21: sequence 22 (expected 21) — record missing or reordered"
+  },
+  {
+    "id": "A4",
+    "attack": "Усечение хвоста, перекрытого якорем",
+    "lr2": false,
+    "chain": false,
+    "anchors": true,
+    "replica": true,
+    "monitor": true,
+    "evidence": "tail truncated: anchor #5 vouches for seq 50, the log ends at seq 42"
+  },
+  {
+    "id": "A5",
+    "attack": "Усечение хвоста после последнего якоря",
+    "lr2": false,
+    "chain": false,
+    "anchors": false,
+    "replica": true,
+    "monitor": true,
+    "evidence": "tail truncated: the collector holds seq 53, the local log ends at seq 52"
+  },
+  {
+    "id": "A6",
+    "attack": "Замена журнала новым без ключа (SHA-256)",
+    "lr2": true,
+    "chain": true,
+    "anchors": true,
+    "replica": true,
+    "monitor": true,
+    "evidence": "anchors: no anchors for log b30d9139b59f4e24ae757902c38149ad in /tmp/tmppoe37wbj/A6/anchors — anchors exist for other log(s) b0562ea91d3c45519171e480905fba13: was the log replaced?"
+  },
+  {
+    "id": "A7",
+    "attack": "Замена журнала новым, нарушитель знает ключ HMAC",
+    "lr2": false,
+    "chain": false,
+    "anchors": true,
+    "replica": true,
+    "monitor": true,
+    "evidence": "anchors: no anchors for log 2319b1e0ecd14b1f86f9f10274b500f3 in /tmp/tmppoe37wbj/A7/anchors — anchors exist for other log(s) cb12cec61ad449d6946abe6f8b5fe90d: was the log replaced?"
+  },
+  {
+    "id": "A8",
+    "attack": "Переписывание истории с пересчётом цепочки HMAC",
+    "lr2": false,
+    "chain": false,
+    "anchors": true,
+    "replica": true,
+    "monitor": true,
+    "evidence": "anchor #3: record seq 30 differs from the anchored one — log rewritten after the anchor was signed"
+  },
+  {
+    "id": "A9",
+    "attack": "Удаление закрытого сегмента после ротации",
+    "lr2": null,
+    "chain": true,
+    "anchors": true,
+    "replica": true,
+    "monitor": true,
+    "evidence": "segment(s) 000001 missing"
+  },
+  {
+    "id": "A10",
+    "attack": "Удаление открытого (активного) сегмента",
+    "lr2": null,
+    "chain": false,
+    "anchors": false,
+    "replica": true,
+    "monitor": true,
+    "evidence": "tail truncated: the collector holds seq 61, the local log ends at seq 60"
+  },
+  {
+    "id": "A11",
+    "attack": "Подделка якоря без ключа подписи и усечение журнала",
+    "lr2": false,
+    "chain": false,
+    "anchors": true,
+    "replica": true,
+    "monitor": true,
+    "evidence": "anchors: anchor #5: signature invalid"
+  },
+  {
+    "id": "A12",
+    "attack": "Откат системного времени",
+    "lr2": false,
+    "chain": false,
+    "anchors": false,
+    "replica": false,
+    "monitor": true,
+    "evidence": "R9: Отклонение системного времени"
+  },
+  {
+    "id": "A13",
+    "attack": "Подбор доступа: серия отказов одного субъекта",
+    "lr2": false,
+    "chain": false,
+    "anchors": false,
+    "replica": false,
+    "monitor": true,
+    "evidence": "R1: Серия отказов в доступе от одного субъекта (подбор прав, разведка)"
+  },
+  {
+    "id": "A14",
+    "attack": "Подмена модели (отказ проверки целостности)",
+    "lr2": false,
+    "chain": false,
+    "anchors": false,
+    "replica": false,
+    "monitor": true,
+    "evidence": "R3: Модель не прошла проверку целостности (подмена контрольной точки, граница Г5)"
+  }
+]
