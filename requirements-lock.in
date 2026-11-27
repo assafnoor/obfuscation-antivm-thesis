@@ -25,7 +25,8 @@ matplotlib>=3.7.0
 h5py>=3.9.0
 hdf5plugin
 pyzipper>=0.3.6
-cryptography>=42.0
+cryptography>=46.0
+gostcrypto>=1.2.5
 # torch runtime dependencies
 filelock
 typing-extensions>=4.10.0

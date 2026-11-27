@@ -10,4 +10,5 @@ matplotlib>=3.7.0
 h5py>=3.9.0
 hdf5plugin
 pyzipper>=0.3.6
-cryptography>=42.0   # Ed25519 signatures for model manifests (security/model_integrity.py)
+cryptography>=46.0   # Ed25519 manifests (ЛР 2–3), AES-GCM / ChaCha20 / Argon2id / HKDF (ЛР 4)
+gostcrypto>=1.2.5    # Kuznyechik / Streebog for the GOST crypto-agility suite (ЛР 4)

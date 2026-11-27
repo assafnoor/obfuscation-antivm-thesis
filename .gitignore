@@ -8,6 +8,8 @@ venv/
 
 # Secrets
 .env
+keys/
+*.avenc
 
 # Malware samples & raw reports — never commit
 samples/
