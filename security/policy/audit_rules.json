@@ -1,0 +1,107 @@
+{
+  "_comment": "ЛР 5, РСБ.5 — правила мониторинга журнала аудита (policy as code). Изменения — через code review, проверяются tests/test_audit_monitor.py. Типы: match — каждое подходящее событие; threshold — не менее count событий за window_s секунд в одной группе group_by. where — точное совпадение полей (через точку для details). outside_hours — срабатывать только вне рабочего времени [начало, конец) по местному времени tz_offset_h.",
+  "version": 1,
+  "rules": [
+    {
+      "id": "R1",
+      "title": "Серия отказов в доступе от одного субъекта (подбор прав, разведка)",
+      "type": "threshold",
+      "event": "access_denied",
+      "group_by": "actor",
+      "count": 5,
+      "window_s": 300,
+      "severity": "warning",
+      "response": "Проверить, кто стоит за учётной записью; при повторении — временно заблокировать её администратором (ЛР 3, Таблица 3)"
+    },
+    {
+      "id": "R2",
+      "title": "Попытка доступа к журналам аудита без роли аудитора",
+      "type": "match",
+      "events": ["access_denied"],
+      "where": {"details.resource": "audit_logs"},
+      "severity": "warning",
+      "response": "Сообщить ответственному за ИБ: журналы читает только аудитор, служебные учётные записи только дописывают"
+    },
+    {
+      "id": "R3",
+      "title": "Модель не прошла проверку целостности (подмена контрольной точки, граница Г5)",
+      "type": "match",
+      "events": ["model_integrity_failure"],
+      "severity": "critical",
+      "response": "Остановить выпуск вердиктов этой моделью, сравнить SHA-256 с манифестом из CI, восстановить модель из подписанного выпуска"
+    },
+    {
+      "id": "R4",
+      "title": "Повторная неуспешная разблокировка хранилища ключей (подбор пароля)",
+      "type": "threshold",
+      "event": "keystore_unlock_failed",
+      "group_by": "host",
+      "count": 3,
+      "window_s": 600,
+      "severity": "critical",
+      "response": "Проверить, не изменён ли файл хранилища; при подозрении на компрометацию — смена пароля и внеплановая ротация KEK (ЛР 4)"
+    },
+    {
+      "id": "R5",
+      "title": "Ошибка расшифрования контейнера AVENC (подмена или повреждение данных)",
+      "type": "match",
+      "events": ["decryption_failed"],
+      "severity": "error",
+      "response": "Сверить контейнер с резервной копией; при совпадении нескольких отказов — расследование по ЛР 4, сценарии атак"
+    },
+    {
+      "id": "R6",
+      "title": "Уничтожение ключа или смена пароля хранилища вне рабочего времени",
+      "type": "match",
+      "events": ["key_destroyed", "keystore_passphrase_changed"],
+      "outside_hours": [8, 20],
+      "tz_offset_h": 3,
+      "severity": "warning",
+      "response": "Подтвердить у администратора, что операция была плановой (заявка, окно изменений)"
+    },
+    {
+      "id": "R7",
+      "title": "Серия отклонённых образцов (попытка передать вредоносный ввод на границе Г1)",
+      "type": "threshold",
+      "event": "sample_rejected",
+      "group_by": "actor",
+      "count": 10,
+      "window_s": 600,
+      "severity": "warning",
+      "response": "Проверить источник образцов и причины отказа; при необходимости ограничить приём"
+    },
+    {
+      "id": "R8",
+      "title": "Нарушение целостности журнала аудита",
+      "type": "match",
+      "events": ["audit_integrity_failure"],
+      "severity": "critical",
+      "response": "Изолировать хост, сравнить журнал с репликой коллектора и якорями, начать расследование инцидента"
+    },
+    {
+      "id": "R9",
+      "title": "Отклонение системного времени",
+      "type": "match",
+      "events": ["clock_anomaly"],
+      "severity": "warning",
+      "response": "Проверить синхронизацию времени (NTP/chrony); метки времени записей за этот период считать недостоверными"
+    },
+    {
+      "id": "R10",
+      "title": "Заканчивается место под журнал аудита",
+      "type": "match",
+      "events": ["audit_storage_low"],
+      "severity": "warning",
+      "response": "Архивировать закрытые сегменты (security.audit archive) или расширить том до достижения критического порога"
+    },
+    {
+      "id": "R11",
+      "title": "Модель загружена без проверки подписи",
+      "type": "match",
+      "events": ["model_loaded"],
+      "where": {"details.signature_verified": false},
+      "severity": "notice",
+      "response": "В эксплуатации включить ANTIVM_REQUIRE_SIGNED_MODEL=1 (ЛР 3, КТ 8)"
+    }
+  ]
+}

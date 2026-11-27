@@ -176,6 +176,7 @@ class KeyStore:
         expected = hmac.new(smk, _canonical(body), hashlib.sha256).digest()
         if not hmac.compare_digest(expected, _unb64(doc.get("mac", ""))):
             # wrong passphrase and tampering are deliberately indistinguishable
+            _record_unlock_failure(audit, path)
             raise KeyStoreError("key store authentication failed (wrong passphrase or modified file)")
         keys = [KeyRecord(**r) for r in doc["keys"]]
         return cls(path=path, kdf=doc["kdf"], salt=salt, keys=keys, _sek=sek, _smk=smk, audit=audit)
@@ -297,6 +298,35 @@ class KeyStore:
         return self.active("audit-hmac")[1]
 
 
+def _record_unlock_failure(audit: Any, path: Path) -> None:
+    """ЛР 5: a failed unlock is a security event (rule R4 — passphrase guessing).
+
+    If the audit log is keyed from this very store, it cannot be written without
+    unlocking it; then the event goes out of band (stderr + collector) instead.
+    """
+    if audit is None:
+        return
+    actor = os.getenv("ANTIVM_USER", "").strip()
+    if not actor:
+        try:
+            actor = getpass.getuser()
+        except Exception:  # noqa: BLE001
+            actor = "unknown"
+    try:
+        audit.record("keystore_unlock_failed", outcome="failure", actor=actor, role="key_manager",
+                     store=path.name)
+    except Exception as exc:  # noqa: BLE001 — AuditError: the caller fails anyway
+        notice = getattr(audit, "_report_failure", None)
+        if notice is not None:
+            notice("keystore_unlock_failed", exc)
+
+
+def _cli_audit(store_path: Path) -> Any:
+    """Audit logger for the key store CLI: independent key from the environment if configured."""
+    from security.audit import AuditLogger
+    return AuditLogger()
+
+
 # ─────────────────────────────────────────────
 #  CLI
 # ─────────────────────────────────────────────
@@ -328,7 +358,9 @@ def main(argv: Optional[list] = None) -> int:
             ks = KeyStore.create(args.store, _passphrase(confirm=True))
             print(f"created {args.store}")
         else:
-            ks = KeyStore.open(args.store, _passphrase())
+            audit = _cli_audit(args.store)
+            ks = KeyStore.open(args.store, _passphrase(), audit=audit)
+            ks.audit = audit
             if args.cmd == "rotate":
                 print(f"new active {args.purpose} key: {ks.rotate(args.purpose)}")
             elif args.cmd == "destroy":

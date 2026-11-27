@@ -904,6 +904,10 @@ if __name__ == "__main__":
     _data  = sys.argv[1] if len(sys.argv) > 1 else "data/dataset.jsonl"
     _cache = sys.argv[2] if len(sys.argv) > 2 else HDF5_FEATURES_PATH
 
+    # ЛР 5: one correlation id for all records of this training run
+    import uuid
+    os.environ.setdefault("ANTIVM_CORRELATION_ID", uuid.uuid4().hex[:16])
+
     # ЛР 3, Таблица 3: only the ML engineer reads datasets and creates checkpoints
     _principal  = Principal.from_env()
     _controller = get_controller()

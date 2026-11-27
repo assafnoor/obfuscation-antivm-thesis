@@ -302,8 +302,16 @@ def encrypt_file(src: Path | str, dst: Path | str, provider: KeyProvider, object
         tmp.unlink(missing_ok=True)
 
 
+def _audit_failure(audit: Any, src: Path | str, expected_type: Optional[str], exc: Exception) -> None:
+    """ЛР 5: a container that fails authentication is a security event (rule R5)."""
+    if audit is not None:
+        audit.record("decryption_failed", outcome="failure", actor="svc_pipeline", role="svc_pipeline",
+                     object=Path(src).name, expected_type=expected_type, reason=str(exc)[:200])
+
+
 def decrypt_file(src: Path | str, dst: Path | str, provider: KeyProvider,
-                 expected_type: Optional[str] = None, expected_id: Optional[str] = None) -> Header:
+                 expected_type: Optional[str] = None, expected_id: Optional[str] = None,
+                 audit: Any = None) -> Header:
     src, dst = Path(src), Path(dst)
     tmp = _tmp_for(dst)
     try:
@@ -311,6 +319,13 @@ def decrypt_file(src: Path | str, dst: Path | str, provider: KeyProvider,
             h = decrypt_stream(fin, fout, provider, expected_type, expected_id)
         os.replace(tmp, dst)                  # released only after the final tag verified
         return h
+    except DecryptionError as exc:
+        _audit_failure(audit, src, expected_type, exc)
+        raise
+    except Exception as exc:  # noqa: BLE001 — KeyStoreError from unwrap
+        if type(exc).__name__ in ("KeyStoreError", "KeyDestroyedError"):
+            _audit_failure(audit, src, expected_type, exc)
+        raise
     finally:
         tmp.unlink(missing_ok=True)
 
@@ -330,14 +345,23 @@ def decrypt_bytes(blob: bytes, provider: KeyProvider, expected_type: Optional[st
 
 
 def decrypt_file_to_bytes(src: Path | str, provider: KeyProvider, expected_type: Optional[str] = None,
-                          expected_id: Optional[str] = None, max_bytes: Optional[int] = None) -> bytes:
+                          expected_id: Optional[str] = None, max_bytes: Optional[int] = None,
+                          audit: Any = None) -> bytes:
     out = io.BytesIO()
-    with Path(src).open("rb") as fin:
-        decrypt_stream(fin, out, provider, expected_type, expected_id, max_bytes)
+    try:
+        with Path(src).open("rb") as fin:
+            decrypt_stream(fin, out, provider, expected_type, expected_id, max_bytes)
+    except DecryptionError as exc:
+        _audit_failure(audit, src, expected_type, exc)
+        raise
+    except Exception as exc:  # noqa: BLE001
+        if type(exc).__name__ in ("KeyStoreError", "KeyDestroyedError"):
+            _audit_failure(audit, src, expected_type, exc)
+        raise
     return out.getvalue()
 
 
-def rewrap(path: Path | str, provider: KeyProvider) -> Tuple[str, str]:
+def rewrap(path: Path | str, provider: KeyProvider, audit: Any = None) -> Tuple[str, str]:
     """
     Scheduled key rotation: re-wrap the DEK under the currently active KEK, in place.
       1. write the new slot into the inactive position (seq + 1), fsync;
@@ -368,6 +392,9 @@ def rewrap(path: Path | str, provider: KeyProvider) -> Tuple[str, str]:
         fh.write(b" " * SLOT_BYTES)
         fh.flush()
         os.fsync(fh.fileno())
+    if audit is not None:
+        audit.record("object_rewrapped", actor="svc_keystore", role="key_manager",
+                     object=path.name, old_kek=slot["kek_id"], new_kek=new_id)
     return slot["kek_id"], new_id
 
 
@@ -402,7 +429,7 @@ def sha256_file(path: Path | str) -> str:
 
 def load_encrypted_verified_checkpoint(enc_path: Path | str, provider: KeyProvider, map_location: Any = "cpu",
                                        verify_key_path: Optional[Path | str] = None,
-                                       require_signature: Optional[bool] = None):
+                                       require_signature: Optional[bool] = None, audit: Any = None):
     """
     `checkpoints/best_model.pt.avenc` is decrypted in memory, then the plaintext is
     checked against `checkpoints/best_model.pt.manifest.json` (SHA-256 + Ed25519,
@@ -416,7 +443,7 @@ def load_encrypted_verified_checkpoint(enc_path: Path | str, provider: KeyProvid
         object_id = read_header(fh).fixed["object_id"]
     logical = enc_path.with_name(object_id)
     data = decrypt_file_to_bytes(enc_path, provider, expected_type="model", expected_id=object_id,
-                                 max_bytes=mi._max_model_bytes())
+                                 max_bytes=mi._max_model_bytes(), audit=audit)
     result = mi._verify_bytes(logical, data, verify_key_path, require_signature)
     return mi.torch_load_weights_only(data, map_location), result
 
@@ -426,6 +453,7 @@ def load_encrypted_verified_checkpoint(enc_path: Path | str, provider: KeyProvid
 # ─────────────────────────────────────────────
 
 def main(argv: Optional[list] = None) -> int:
+    from security.audit import AuditError
     from security.keystore import ENV_PASSPHRASE, KeyStore, KeyStoreError
 
     ap = argparse.ArgumentParser(description="AVENC containers: encryption at rest")
@@ -452,19 +480,25 @@ def main(argv: Optional[list] = None) -> int:
         if args.cmd == "inspect":
             print(json.dumps(inspect(args.path), indent=2, ensure_ascii=False))
             return 0
-        ks = KeyStore.open(args.keystore, os.getenv(ENV_PASSPHRASE))
+        from security.audit import AuditLogger, KeystoreAuditKeys, keys_from_env
+        independent = keys_from_env() if os.getenv("ANTIVM_AUDIT_HMAC_KEY") else None
+        ks = KeyStore.open(args.keystore, os.getenv(ENV_PASSPHRASE),
+                           audit=AuditLogger(keys=independent) if independent else None)
+        # ЛР 5: events of this run are HMAC'ed with the store's own "audit-hmac" key
+        audit = AuditLogger(keys=independent or KeystoreAuditKeys(ks))
+        ks.audit = audit
         if args.cmd == "encrypt":
             info = encrypt_file(args.src, args.dst, ks, args.type, args.id, args.suite)
             print(f"encrypted {args.src} → {args.dst}: {info['plaintext_bytes']} bytes, "
                   f"{info['chunks']} chunks, {info['suite']}, kek {info['kek_id']}")
         elif args.cmd == "decrypt":
-            decrypt_file(args.src, args.dst, ks, args.type, args.id)
+            decrypt_file(args.src, args.dst, ks, args.type, args.id, audit=audit)
             print(f"OK — {args.dst} authenticated and written")
         else:
             for p in args.paths:
-                old, new = rewrap(p, ks)
+                old, new = rewrap(p, ks, audit=audit)
                 print(f"{p}: {old} → {new}" if old != new else f"{p}: already under {new}")
-    except (DecryptionError, KeyStoreError, ValueError) as exc:
+    except (DecryptionError, KeyStoreError, ValueError, AuditError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
     return 0

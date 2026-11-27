@@ -33,7 +33,7 @@ from config import (
 from security.access_control import (
     AccessController, AccessDenied, Principal, SERVICE_PIPELINE, get_controller,
 )
-from security.audit import AuditError, AuditLogger
+from security.audit import AuditError, AuditLogger, correlated
 from security.input_validation import ValidationError, validate_sample_file
 from security.model_integrity import IntegrityError, load_verified_checkpoint
 from security.report_sanitizer import ReportSanitizer, ReportValidationError
@@ -131,6 +131,7 @@ class AntiVMPipeline:
     #  Public API
     # ──────────────────────────────────────────
 
+    @correlated
     def analyze(self, binary_path: Path) -> AntiVMVerdict:
         """
         Full pipeline: binary → verdict.
@@ -166,6 +167,7 @@ class AntiVMPipeline:
 
         return self.analyze_from_reports(sha256, reports)
 
+    @correlated
     def analyze_from_reports(
         self, sha256: str, reports: Dict[str, dict]
     ) -> AntiVMVerdict:
@@ -408,6 +410,7 @@ class AntiVMPipeline:
     # ──────────────────────────────────────────
 
     @classmethod
+    @correlated
     def load(
         cls,
         checkpoint_path: str,
@@ -527,6 +530,11 @@ if __name__ == "__main__":
     if not args.binary and not args.reports:
         print("Provide --binary or --reports")
         sys.exit(1)
+
+    # ЛР 5: one correlation id for every record of this run (access decisions → analysis → verdict)
+    import os
+    import uuid
+    os.environ.setdefault("ANTIVM_CORRELATION_ID", uuid.uuid4().hex[:16])
 
     # PEP: the person running the CLI must hold a role that allows the action
     principal  = Principal.from_env()
