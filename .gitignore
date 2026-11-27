@@ -46,3 +46,6 @@ keys/
 *.key
 *.pem
 sbom*.json
+*.spool
+*.spool.lock
+monitor.state.json

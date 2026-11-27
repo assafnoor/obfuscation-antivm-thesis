@@ -1,6 +1,6 @@
-# Безопасность системы обнаружения Anti-VM — ЛР 1–3 в коде
+# Безопасность системы обнаружения Anti-VM — ЛР 1–5 в коде
 
-Этот раздел показывает, как результаты трёх лабораторных работ по дисциплине
+Этот раздел показывает, как результаты лабораторных работ по дисциплине
 «Технологии защиты программного обеспечения» применены к коду ВКР.
 
 | Документ | Лабораторная работа | Что внутри |
@@ -8,6 +8,8 @@
 | [01_threat_model.md](01_threat_model.md) | ЛР 1 | Диаграмма размещения, угрозы по OWASP / CWE / ФСТЭК для каждого узла, найденные в коде уязвимости и их исправления |
 | [02_security_architecture.md](02_security_architecture.md) | ЛР 2 | Границы доверия Г1–Г5 и проверки на них, план шифрования, схема аудита, план отказоустойчивости — с привязкой к модулям |
 | [03_access_control_ssdlc.md](03_access_control_ssdlc.md) | ЛР 3 | Матрица контроля доступа как код, атрибутные условия П-1…П-8, разделение обязанностей, SSDLC, конвейер CI/CD с 8 контрольными точками, матрица трассировки |
+| [../LAB4_CRYPTO.md](../LAB4_CRYPTO.md) | ЛР 4 | Иерархия ключей, шифрование «в покое» (AVENC), ГОСТ-набор, TLS 1.3 / mTLS, Argon2id |
+| [05_audit.md](05_audit.md) | ЛР 5 | Схема аудита по мерам РСБ.1–РСБ.8: каталог событий, якоря Ed25519, ротация, пересылка на коллектор, мониторинг и отчёты; сравнение атак ЛР 2 / ЛР 5 |
 
 Статусы в таблицах: **Реализовано** — есть в коде и покрыто тестами;
 **Частично** — реализована часть меры; **Проект** — описано в ЛР, но требует
@@ -50,6 +52,7 @@ python -m security.model_integrity verify checkpoints/best_model.pt --pubkey ~/a
 |---|---|
 | `ANTIVM_ROLE`, `ANTIVM_USER`, `ANTIVM_GROUP` | Субъект доступа для CLI (роль, имя, рабочая группа для П-1) |
 | `ANTIVM_AUDIT_LOG`, `ANTIVM_AUDIT_HMAC_KEY` | Путь журнала аудита; ключ HMAC для цепочки записей |
+| `ANTIVM_AUDIT_KEYSTORE`, `ANTIVM_AUDIT_ANCHOR_KEY` / `_PUB` / `_DIR` / `_EVERY`, `ANTIVM_AUDIT_MAX_BYTES`, `ANTIVM_AUDIT_WARN_FREE_MB` / `_MIN_FREE_MB`, `ANTIVM_AUDIT_FORWARD` (+ `_CA`, `_CERT`, `_KEY`), `ANTIVM_AUDIT_SPOOL`, `ANTIVM_CORRELATION_ID` | ЛР 5: ключи HMAC из хранилища ЛР 4, якоря, ротация, пороги места, коллектор, корреляция (см. [05_audit.md](05_audit.md)) |
 | `ANTIVM_MODEL_SIGNING_KEY`, `ANTIVM_MODEL_VERIFY_KEY`, `ANTIVM_REQUIRE_SIGNED_MODEL` | Ключи Ed25519 для манифестов; `1` — принимать только подписанные модели |
 | `ANTIVM_MAX_SAMPLE_BYTES`, `ANTIVM_MAX_REPORT_BYTES`, `ANTIVM_MAX_REPORT_CALLS`, `ANTIVM_MAX_MODEL_BYTES` | Ограничения размеров (CWE-400) |
 | `CAPE_CA_BUNDLE`, `CAPE_CLIENT_CERT`, `CAPE_CLIENT_KEY`, `ANTIVM_ALLOW_INSECURE_CAPE` | TLS / mTLS к CAPE; явное разрешение HTTP в изолированной лаборатории |

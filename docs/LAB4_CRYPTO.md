@@ -3,11 +3,9 @@
 Report: «Лабораторная работа № 4. Криптографическая защита в программных системах» (DOCX, delivered separately).
 
 These modules form the `security/` package of the Anti-VM pipeline.
-`audit.py` and `model_integrity.py` come unchanged from ЛР 2/3 and are used by the new modules and tests.
-The rest of the ЛР 2/3 package (`access_control.py`, `input_validation.py`, `report_sanitizer.py`) and the
-`pipeline.py` / `core/cape_client.py` changes that call it are not in this repository yet, so
-`python -m security.audit verify` (which imports `security.access_control`) needs them to be added first.
-Nothing in the existing pipeline is changed by this branch.
+On the `lab5-audit` branch they are merged with the ЛР 1–3 package (`access_control.py`,
+`input_validation.py`, `report_sanitizer.py` and the pipeline changes), and the key store
+supplies the HMAC keys of the audit log with key ids (ЛР 5, see docs/security/05_audit.md).
 
 | Module | Purpose |
 |---|---|
@@ -33,10 +31,10 @@ Pipeline side:
 ```python
 from security.keystore import KeyStore
 from security.encrypted_storage import load_encrypted_verified_checkpoint
-from security.audit import AuditLogger
+from security.audit import AuditLogger, KeystoreAuditKeys
 
 ks = KeyStore.open("keys/keystore.json")                       # passphrase from env
-audit = AuditLogger(key=ks.audit_hmac_key())                   # instead of the raw env string
+audit = AuditLogger(keys=KeystoreAuditKeys(ks))                # ЛР 5: key id per record, rotation-safe
 ckpt, info = load_encrypted_verified_checkpoint("checkpoints/best_model.pt.avenc", ks,
                                                 verify_key_path="keys/model_signing.pub")
 ```
