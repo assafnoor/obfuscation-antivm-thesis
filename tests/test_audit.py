@@ -68,7 +68,7 @@ def test_rebuilt_chain_without_key_fails(tmp_path):
 
 def test_details_are_bounded(tmp_path):
     p = tmp_path / "audit.jsonl"
-    AuditLogger(p).record("x", note="a" * 10_000, nested={"a": {"b": {"c": {"d": {"e": 1}}}}})
+    AuditLogger(p).record("analysis_failed", note="a" * 10_000, nested={"a": {"b": {"c": {"d": {"e": 1}}}}})
     rec = json.loads(p.read_text())
     assert len(rec["details"]["note"]) < 600
 
