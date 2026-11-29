@@ -1,0 +1,12 @@
+{
+ "T_orig_max_s": 17.107,
+ "a3_3b.json_sha256": "fc7549b2c72c0b7108be2c312b1b375e46c62bc264b0561fafb6969fa086086d",
+ "origins": [
+  "s02_seed7_b1",
+  "s10_seed6_b1"
+ ],
+ "rule": "A3: tau = max(100 * T_orig_max, 3600 s) over the A3 demo origins (PREREG_3.2b \u00a715)",
+ "tau_3b.json_sha256": "8b15dd90a9c2f41e8d20e5553a7317ab2cf665f26b806f0509e2e49ae449c3f1",
+ "tau_registered_rule_s": 297380,
+ "tau_s": 3600
+}

@@ -4,6 +4,11 @@ Detects whether a Windows sample **checks if it is running inside a virtual mach
 
 Master's thesis project · Mordovia State University (МГУ им. Н.П. Огарёва) · Direction 02.04.02
 
+> **Repository map.** The root folders (`core/`, `data/`, `models/`, `utils/`, `pipeline.py`) are the Anti-VM detector
+> (Chapter 4). [`obfuscation/`](obfuscation) holds the experiments of Chapter 3 — KLEE effort, detection and removal of
+> Tigress obfuscation — with their frozen protocols. [`thesis_build/`](thesis_build) builds the text of Chapters 1–3.
+> The Chapter 2 dataset and its tools are in [`assafnoor/dobf-dataset`](https://github.com/assafnoor/dobf-dataset).
+
 ---
 
 ## نظرة سريعة

@@ -1,0 +1,18 @@
+digraph G {
+  graph [rankdir=TB, nodesep=0.25, ranksep=0.4, dpi=300, pad=0.15, newrank=true, bgcolor=white];
+  node  [shape=box, style="rounded,filled", fontname="DejaVu Sans", fontsize=15, margin="0.16,0.10", penwidth=1.6];
+  edge  [penwidth=1.4, arrowsize=0.8];
+  top [label=<<B>Методы защиты программного обеспечения</B>>, fillcolor="#eef1f5", color="#1f2a37"];
+  s [label=<<B>Статические методы</B><BR/>(этап компиляции)<BR/><BR/>обфускация кода;<BR/>упаковка /<BR/>шифрование ресурсов>, fillcolor="#dfe7f1", color="#4f74a8", width=2.6, height=1.9];
+  d [label=<<B>Динамические методы</B><BR/>(этап выполнения)<BR/><BR/>anti-debugging, anti-VM;<BR/>контроль целостности /<BR/>виртуализация>, fillcolor="#f4e5d8", color="#b5835a", width=2.6, height=1.9];
+  y [label=<<B>Системные, компиляторные</B><BR/><B>и аппаратные механизмы</B><BR/><BR/>ОС: ASLR, DEP,<BR/>CFG, SEHOP;<BR/>компилятор / аппаратно:<BR/>Stack Canaries,<BR/>SMEP, CET>, fillcolor="#e2ecdf", color="#6a8f62", width=2.6, height=1.9];
+  pa [label=<<B>Защита от анализа</B> — противодействуют<BR/>попытке понять логику программы<BR/>(предмет настоящего исследования, §1.2–1.4)>, fillcolor="#dfe7f1", color="#4f74a8"];
+  pe [label=<<B>Защита от эксплуатации</B> —<BR/>повышают стоимость<BR/>использования уязвимости,<BR/>не обнаруживают анализ>, fillcolor="#e2ecdf", color="#6a8f62", width=2.6];
+  note [label=<<B>Системные механизмы не обнаруживают<BR/>факт анализа и поэтому выносятся<BR/>за рамки эксперимента (учитываются<BR/>в §1.5 при интерпретации ограничений)</B>>, fillcolor="#f9e8e4", color="#b85c4f", fontcolor="#7a2e22", fontsize=14];
+  top -> s; top -> d; top -> y;
+  {rank=same; s; d; y;}
+  {rank=same; pa; pe;}
+  s -> pa [color="#4f74a8"]; d -> pa [color="#b5835a"];
+  y -> pe [color="#6a8f62"];
+  pe -> note [color="#b85c4f"];
+}

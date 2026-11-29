@@ -1,0 +1,12 @@
+P4 comparison — draw p4_draw.json (sha256 a6462896…)
+python 3.13.11
+
+confirm    PASS 297
+coreutils  PASS 45
+demo       OUT_OF_SCOPE 3, PASS 33
+large      PASS 45
+pilot      PASS 264
+
+samples compared: 687; PASS 684; other 0
+
+P4 PASSED

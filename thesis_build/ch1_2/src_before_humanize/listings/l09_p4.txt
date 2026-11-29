@@ -1,0 +1,18 @@
+# p4_report.txt
+P4 comparison — draw p4_draw.json (sha256 a6462896…)
+python 3.13.11
+
+confirm    PASS 297
+coreutils  PASS 45
+demo       OUT_OF_SCOPE 3, PASS 33
+large      PASS 45
+pilot      PASS 264
+
+samples compared: 687; PASS 684; other 0
+
+P4 PASSED
+# p4_rows.tsv: 3 из 33 строк программы s07_seed9_b1 (все 33 - PASS;
+#   столбцы unit и R_norm = "not computed" опущены)
+pilot syn-fd71f56df2b95a4e s07_seed9_b1__F_sb F_sb match match yes ok (recorded ok) PASS
+pilot syn-8aab9756a6dee9c1 s07_seed9_b1__F_gb F_gb match match yes ok (recorded ok) PASS
+pilot syn-8a3d872c3ab311ae s07_seed9_b1__AO-F AO-F match match yes ok (recorded ok) PASS

@@ -1,0 +1,25 @@
+digraph G {
+  graph [rankdir=TB, nodesep=0.3, ranksep=0.28, fontname="Liberation Serif", dpi=300, pad=0.15, newrank=true];
+  node  [shape=box, style="rounded", fontname="Liberation Serif", fontsize=12, margin="0.14,0.06", penwidth=1.0, width=6.6];
+  edge  [arrowsize=0.7, penwidth=0.9];
+
+  subgraph cluster_src {
+    label="1. Слои исходных программ"; fontsize=12; style="rounded,dashed"; color="#555555";
+    node [width=2.0];
+    s1 [label="Синтетический:\nRandomFuns + надстройка\n20 структур × BoolSize {1, 3}"];
+    s2 [label="GNU Coreutils 9.10:\n15 программ-кандидатов"];
+    s3 [label="SQLite 3.54.1:\nsqlite3.c + shell.c"];
+  }
+  {rank=same; s1; s2; s3;}
+  s1 -> s2 -> s3 [style=invis];
+
+  f1 [group=g, label="2. Проверка корректности\nсинтетический слой: компиляция, завершение, детерминированность, UBSan, V₀ ≥ 2\nреальные слои: C1 (--Merge), C1′, C2, C4 (gcov), C5′ (V₀ ≥ 2)"];
+  f2 [group=g, label="3. Стратифицированный отбор по V₀ (страты O1, O2, O3)\nфиксированный seed; заморозка списка (SHA-256) до обфускации"];
+  f3 [group=g, label="4. Обфускация Tigress 4.2.1 (--Seed=1)\n33 сценария (синтетический слой) / 15 сценариев (реальные слои)\nSoftwareMetrics до и после каждого шага; m из FlattenDumpBlocks"];
+  f4 [group=g, label="5. Разметка и проверка эквивалентности\nблок BEGIN-UNIVERSE → преобразования на уровне функции;\nвывод и код возврата на всех тестовых входах"];
+  f5 [group=g, label="6. Метаданные (схема 0.3.0)\nстатус ok / tigress_error / equivalence_failure (отказы сохраняются);\nцепочка метрик; уровень O / C / S"];
+  f6 [group=g, label="7. Анализ по зарегистрированным правилам\nинварианты, апостериорные правила, тесты T1–T12;\nнезависимая перекрёстная проверка"];
+
+  s1 -> f1; s2 -> f1; s3 -> f1;
+  f1 -> f2 -> f3 -> f4 -> f5 -> f6;
+}
