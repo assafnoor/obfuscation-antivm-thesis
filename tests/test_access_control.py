@@ -26,10 +26,13 @@ EXPECTED = {
     "verdicts":          ["Ч*",     "Ч",       "Ч",        "Ч",       "С",    "—"],
     "retrain_queue":     ["С",      "Ч, П*",   "—",        "Ч",       "—",    "—"],
     "datasets":          ["—",      "Ч, С, И", "—",        "Ч (хэш)", "—",    "—"],
-    "model_checkpoints": ["—",      "С, Ч",    "В*",       "Ч (хэш)", "Ч*",   "—"],
+    "model_checkpoints": ["—",      "С, Ч",    "Ч (хэш), И*, В*", "Ч (хэш)", "Ч*", "—"],   # ЛР 6: list, revoke
     "configuration":     ["—",      "Ч",       "Ч, И*",    "Ч",       "Ч",    "Ч"],
     "accounts_roles":    ["—",      "—",       "С, И, У*", "Ч",       "—",    "—"],
     "audit_logs":        ["—",      "—",       "—",        "Ч",       "Д",    "Д"],
+    # ЛР 6, Таблица 2 отчёта: резервные копии и состояние сервиса
+    "backups":           ["—",      "—",       "С, Ч (хэш), В*, У*", "Ч (хэш)", "С, У*", "—"],
+    "service_health":    ["—",      "Ч",       "Ч",        "Ч",       "Ч",    "—"],
 }
 
 # Таблица 4 — which attribute condition protects each «*» cell
@@ -44,6 +47,11 @@ CONDITION_OF = {
     ("model_checkpoints", "svc_pipeline", "read"): "integrity_verified",       # П-4
     ("configuration", "administrator", "update"): "mgmt_network_mfa",          # П-3
     ("accounts_roles", "administrator", "delete"): "mgmt_network_mfa",         # П-3
+    # ЛР 6
+    ("model_checkpoints", "administrator", "update"): "mgmt_network_mfa",      # П-3: revoke a version
+    ("backups", "administrator", "execute"): "mgmt_network_mfa",               # П-3: restore
+    ("backups", "administrator", "delete"): "retention_expired_no_incident",   # П-5: prune
+    ("backups", "svc_pipeline", "delete"): "retention_expired_no_incident",    # П-5: scheduled GFS
 }
 
 USER = "alice"

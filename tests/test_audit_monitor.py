@@ -24,7 +24,7 @@ def _alerts(path):
 
 def test_policy_file_loads_and_is_valid():
     rules = load_rules(DEFAULT_RULES)
-    assert len(rules) == 11 and len({r.id for r in rules}) == 11
+    assert len(rules) == 16 and len({r.id for r in rules}) == 16          # R12–R16: ЛР 6
     assert {r.type for r in rules} == {"match", "threshold"}
 
 

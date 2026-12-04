@@ -48,7 +48,7 @@ def test_every_recorded_event_is_in_the_catalogue():
     """Static check: an event name passed to the audit API anywhere in the code base is declared."""
     pattern = re.compile(r"""(?:\.record|\._log|\._system|\.write|_audit_failure)\(\s*(?:[a-z_]+,\s*)?["']([a-z_]+)["']""")
     found = set()
-    for py in list(ROOT.glob("*.py")) + [p for d in ("security", "models", "core", "data", "scripts", "utils")
+    for py in list(ROOT.glob("*.py")) + [p for d in ("security", "models", "core", "data", "scripts", "utils", "resilience")
                                           for p in (ROOT / d).rglob("*.py")]:
         found.update(pattern.findall(py.read_text(encoding="utf-8")))
     found.discard("ab")   # file mode strings
