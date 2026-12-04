@@ -134,3 +134,20 @@ def test_interrupted_token_encoding_is_detected(tmp_path):
     with h5py.File(h5, "a") as f:
         f.attrs["tokens_encoded"] = True
     assert T.tokens_already_encoded(str(h5), 3)
+
+
+def test_cache_is_readable_in_a_fresh_process(tmp_path):
+    """ЛР 6: a resumed run is a new process that reuses the LZ4-compressed HDF5 cache.
+    hdf5plugin used to be imported only while writing, so reading failed in the DataLoader."""
+    import subprocess
+    import sys
+    hdf5plugin = pytest.importorskip("hdf5plugin")
+    h5 = tmp_path / "c.h5"
+    with h5py.File(h5, "w") as f:
+        f.create_dataset("x", data=list(range(100)), **dict(hdf5plugin.LZ4()))
+    code = ("import sys, h5py; sys.path.insert(0, sys.argv[1]); import models.train; "
+            "print(int(h5py.File(sys.argv[2], 'r')['x'][:].sum()))")
+    root = str(__import__("pathlib").Path(__file__).resolve().parent.parent)
+    out = subprocess.run([sys.executable, "-c", code, root, str(h5)], capture_output=True, text=True, timeout=300)
+    assert out.returncode == 0, out.stderr[-500:]
+    assert out.stdout.strip() == "4950"

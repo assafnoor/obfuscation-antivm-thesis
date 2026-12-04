@@ -78,6 +78,15 @@ from config import (
 
 logger = logging.getLogger(__name__)
 
+# ЛР 6: register the LZ4 filter for *reading* too. Before, hdf5plugin was imported only
+# while the cache was written, so any later run that reused the cache (and every resumed
+# run) failed in the DataLoader with "can't open directory (/usr/local/lib/plugin)".
+try:
+    import hdf5plugin  # noqa: F401,E402
+except ImportError:          # gzip fallback needs no plugin
+    hdf5plugin = None
+
+
 def _compression() -> dict:
     """
     Keyword arguments for h5py ``create_dataset`` compression.
@@ -654,10 +663,18 @@ class Trainer:
         Only plain Python / tensor types, so the checkpoint loads with
         torch.load(weights_only=True). Feature names travel inside the
         checkpoint and are therefore covered by the manifest hash.
-        ЛР 6: written to a temporary file and renamed (never torn); the manifest
-        is replaced the same way right after.
+        ЛР 6: checkpoint and manifest are both written (and hashed) in a staging
+        directory first, then renamed into place one after the other. Before, the
+        checkpoint was overwritten in place and the manifest computed afterwards,
+        so a kill in between left a pair that failed verification. What remains
+        is the gap between two renames; the serving side does not depend on it at
+        all — it loads from the model registry (resilience/model_registry.py).
         """
         import io
+        import secrets
+        import shutil
+        from resilience.atomic import fsync_dir
+        from security.model_integrity import manifest_path
         buf = io.BytesIO()
         torch.save({
             "epoch":         epoch,
@@ -666,8 +683,17 @@ class Trainer:
             "vocab":         vocab.api_to_idx,
             "feature_names": list(feature_names or []),
         }, buf)
-        atomic_write_bytes(best_path, buf.getvalue(), mode=0o644)
-        write_manifest(best_path, metadata=metadata)
+        stage = best_path.parent / f".{best_path.name}.{secrets.token_hex(4)}.staging"
+        stage.mkdir(parents=True)
+        try:
+            staged = stage / best_path.name
+            atomic_write_bytes(staged, buf.getvalue(), mode=0o644)
+            write_manifest(staged, metadata=metadata)
+            os.replace(staged, best_path)
+            os.replace(manifest_path(staged), manifest_path(best_path))
+            fsync_dir(best_path.parent)
+        finally:
+            shutil.rmtree(stage, ignore_errors=True)
 
     # [FIX-4] ─────────────────────────────────────────────────────────────
     @torch.no_grad()
