@@ -200,3 +200,7 @@ DIFFERENTIAL_LOW_THRESHOLD  = 0.05   # near-zero → likely benign
 MODEL_CHECKPOINT_DIR = "checkpoints/"
 DATA_DIR             = "data/"
 REPORTS_DIR          = "data/cape_reports/"
+
+# ЛР 6 — fault tolerance: job journal, circuit-breaker state, health state
+STATE_DIR            = os.getenv("ANTIVM_STATE_DIR", "") or "state/"
+MODEL_REGISTRY_DIR   = os.getenv("ANTIVM_MODEL_REGISTRY", "") or "checkpoints/registry"

@@ -49,3 +49,8 @@ sbom*.json
 *.spool
 *.spool.lock
 monitor.state.json
+
+# ЛР 6 — runtime state (job journal, breakers, health) and backups — never commit
+state/
+backups/
+*.staging/

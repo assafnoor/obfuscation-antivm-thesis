@@ -7,6 +7,13 @@ Handles:
   - Retrieving and parsing the behavioral report JSON
   - Basic error handling and retry logic
 
+ЛР 6: this class is the transport to ONE CAPE node. Every network error is
+translated into CapeTransportError and every non-2xx answer into CapeHTTPError
+(status + Retry-After), so the resilience layer can tell transient faults from
+permanent ones. Several nodes, retries, circuit breakers, resubmission and
+partial results live in resilience/cape_failover.py (CapeCluster), which the
+pipeline uses. `CapeClient.analyze()` is kept for compatibility.
+
 CAPE REST API reference: https://capev2.readthedocs.io/en/latest/usage/api.html
 """
 
@@ -28,6 +35,7 @@ from security.input_validation import (
     FILE_TYPE_ELF, FILE_TYPE_PE, validate_sample_file,
 )
 from security.report_sanitizer import ReportLimits, ReportSanitizer, ReportValidationError
+from resilience.retry import HttpStatusError, _request_not_sent, parse_retry_after
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +45,25 @@ _ENV_NAME_RE = re.compile(r"^env_[a-z0-9_]{1,48}$")
 
 class CapeError(Exception):
     """Raised when CAPE API returns an unexpected response."""
+
+
+class CapeHTTPError(CapeError, HttpStatusError):
+    """Non-success HTTP status from CAPE (ЛР 6: status and Retry-After drive the retry decision)."""
+
+    def __init__(self, msg: str, status: int, retry_after: Optional[float] = None):
+        CapeError.__init__(self, msg)
+        self.status = int(status)
+        self.retry_after = retry_after
+
+
+class CapeTransportError(CapeError):
+    """Network-level failure talking to CAPE (ЛР 6). `retry_class` tells resilience.retry
+    whether the request can be repeated: "always" if it provably never reached the
+    server, "idempotent" if it may have been processed."""
+
+    def __init__(self, msg: str, not_sent: bool):
+        super().__init__(msg)
+        self.retry_class = "always" if not_sent else "idempotent"
 
 
 def _env_flag(name: str) -> bool:
@@ -90,6 +117,33 @@ class CapeClient:
 
         self.max_report_bytes = ReportLimits.from_env().max_file_bytes
 
+    def __repr__(self) -> str:                       # never print the token
+        return f"CapeClient({self.base!r})"
+
+    # ──────────────────────────────────────────
+    #  Transport (ЛР 6)
+    # ──────────────────────────────────────────
+
+    def _request(self, method: str, url: str, *, timeout: float, **kwargs) -> requests.Response:
+        """One HTTP request; network errors become CapeTransportError (never a raw traceback)."""
+        try:
+            return self.session.request(method, url, timeout=timeout, **kwargs)
+        except requests.RequestException as exc:
+            raise CapeTransportError(
+                f"CAPE {self.base}: {type(exc).__name__}: {str(exc)[:200]}",
+                not_sent=_request_not_sent(exc),
+            ) from exc
+
+    def status(self) -> dict:
+        """GET /cuckoo/status/ — node health for resilience.health."""
+        resp = self._request("GET", f"{self.base}/cuckoo/status/", timeout=10)
+        self._check_response(resp, "status")
+        try:
+            body = resp.json()
+        except ValueError as exc:
+            raise CapeError("unexpected status response from CAPE") from exc
+        return body if isinstance(body, dict) else {}
+
     # ──────────────────────────────────────────
     #  Public interface
     # ──────────────────────────────────────────
@@ -141,9 +195,9 @@ class CapeClient:
             "enforce_timeout": True,
         }
         with info.path.open("rb") as fh:
-            resp = self.session.post(url, data=data,
-                                     files={"file": (safe_name, fh)},
-                                     timeout=30)
+            resp = self._request("POST", url, data=data,
+                                 files={"file": (safe_name, fh)},
+                                 timeout=30)
         self._check_response(resp, f"submit to {env['name']}")
         try:
             task_id = resp.json()["task_id"]
@@ -183,7 +237,7 @@ class CapeClient:
 
     def _get_task_status(self, task_id: int) -> str:
         url  = f"{self.base}/tasks/view/{int(task_id)}"
-        resp = self.session.get(url, timeout=15)
+        resp = self._request("GET", url, timeout=15)
         self._check_response(resp, f"view task {task_id}")
         try:
             status = resp.json()["task"]["status"]
@@ -191,33 +245,48 @@ class CapeClient:
             raise CapeError(f"unexpected status response for task {task_id}") from exc
         return str(status)[:64]
 
-    def _fetch_report(self, task_id: int) -> dict:
-        """Download a report with a size cap (CWE-400); content is sanitized by the consumer."""
+    def _fetch_report_bytes(self, task_id: int) -> bytes:
+        """Download a report with a size cap (CWE-400). Raw bytes, so the job journal can cache them."""
         url  = f"{self.base}/tasks/report/{int(task_id)}"
-        with self.session.get(url, timeout=60, stream=True) as resp:
+        resp = self._request("GET", url, timeout=60, stream=True)
+        with resp:
             self._check_response(resp, f"fetch report {task_id}")
             declared = resp.headers.get("Content-Length", "")
             if declared.isdigit() and int(declared) > self.max_report_bytes:
                 raise CapeError(f"report {task_id} is {declared} bytes, limit {self.max_report_bytes}")
             buf = bytearray()
-            for chunk in resp.iter_content(chunk_size=1 << 16):
-                buf.extend(chunk)
-                if len(buf) > self.max_report_bytes:
-                    raise CapeError(f"report {task_id} exceeds {self.max_report_bytes} bytes")
+            try:
+                for chunk in resp.iter_content(chunk_size=1 << 16):
+                    buf.extend(chunk)
+                    if len(buf) > self.max_report_bytes:
+                        raise CapeError(f"report {task_id} exceeds {self.max_report_bytes} bytes")
+            except requests.RequestException as exc:       # connection dropped mid-body
+                raise CapeTransportError(f"report {task_id}: transfer interrupted: {exc}"[:300],
+                                         not_sent=False) from exc
+        return bytes(buf)
+
+    @staticmethod
+    def parse_report(raw: bytes, task_id: object = "?") -> dict:
         try:
-            report = ReportSanitizer.parse_json_bytes(bytes(buf))
+            report = ReportSanitizer.parse_json_bytes(raw)
         except ReportValidationError as exc:
             raise CapeError(f"report {task_id}: {exc}") from exc
         if not isinstance(report, dict):
             raise CapeError(f"report {task_id} is not a JSON object")
         return report
 
+    def _fetch_report(self, task_id: int) -> dict:
+        """Download and parse a report; content is sanitized by the consumer (boundary Г4)."""
+        return self.parse_report(self._fetch_report_bytes(task_id), task_id)
+
     @staticmethod
     def _check_response(resp: requests.Response, action: str) -> None:
         if not resp.ok:
-            raise CapeError(
+            raise CapeHTTPError(
                 f"CAPE API error during '{action}': "
-                f"HTTP {resp.status_code} — {resp.text[:300]}"
+                f"HTTP {resp.status_code} — {resp.text[:300]}",
+                status=resp.status_code,
+                retry_after=parse_retry_after(resp.headers.get("Retry-After")),
             )
 
 

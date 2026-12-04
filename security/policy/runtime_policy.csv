@@ -65,7 +65,9 @@ p, auditor,        datasets, read_hash
 # ── Контрольные точки модели ──────────────────────────────────────
 p, ml_engineer,    model_checkpoints, create
 p, ml_engineer,    model_checkpoints, read
-p, administrator,  model_checkpoints, execute, integrity_verified
+p, administrator,  model_checkpoints, read_hash                    # ЛР 6: list versions before a rollback
+p, administrator,  model_checkpoints, execute, integrity_verified   # ЛР 6: activate / roll back a version
+p, administrator,  model_checkpoints, update,  mgmt_network_mfa     # ЛР 6: revoke a version
 p, auditor,        model_checkpoints, read_hash
 p, svc_pipeline,   model_checkpoints, read,    integrity_verified
 
@@ -87,6 +89,21 @@ p, auditor,        accounts_roles, read
 p, auditor,        audit_logs, read
 p, svc_pipeline,   audit_logs, append
 p, svc_cape,       audit_logs, append
+
+# ── Резервные копии (ЛР 6, ОДТ.4 / ОДТ.5) ─────────────────────────
+p, administrator,  backups, create
+p, administrator,  backups, read_hash                               # verify a backup
+p, administrator,  backups, execute, mgmt_network_mfa               # restore
+p, administrator,  backups, delete,  retention_expired_no_incident
+p, auditor,        backups, read_hash
+p, svc_pipeline,   backups, create                                  # scheduled backup (cron)
+p, svc_pipeline,   backups, delete,  retention_expired_no_incident  # GFS retention after a backup
+
+# ── Состояние сервиса (ЛР 6, ОДТ.3) ───────────────────────────────
+p, ml_engineer,    service_health, read
+p, administrator,  service_health, read
+p, auditor,        service_health, read
+p, svc_pipeline,   service_health, read
 
 # ── Разделение обязанностей (ЛР 3, Таблица 6, статические правила) ──
 sod, administrator, auditor

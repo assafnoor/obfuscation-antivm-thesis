@@ -1,5 +1,5 @@
 {
-  "_comment": "ЛР 5, РСБ.5 — правила мониторинга журнала аудита (policy as code). Изменения — через code review, проверяются tests/test_audit_monitor.py. Типы: match — каждое подходящее событие; threshold — не менее count событий за window_s секунд в одной группе group_by. where — точное совпадение полей (через точку для details). outside_hours — срабатывать только вне рабочего времени [начало, конец) по местному времени tz_offset_h.",
+  "_comment": "ЛР 5, РСБ.5 — правила мониторинга журнала аудита (policy as code). Изменения — через code review, проверяются tests/test_audit_monitor.py. Типы: match — каждое подходящее событие; threshold — не менее count событий за window_s секунд в одной группе group_by. where — точное совпадение полей (через точку для details). outside_hours — срабатывать только вне рабочего времени [начало, конец) по местному времени tz_offset_h. ЛР 6 добавила R12–R16 (отказоустойчивость).",
   "version": 1,
   "rules": [
     {
@@ -102,6 +102,50 @@
       "where": {"details.signature_verified": false},
       "severity": "notice",
       "response": "В эксплуатации включить ANTIVM_REQUIRE_SIGNED_MODEL=1 (ЛР 3, КТ 8)"
+    },
+    {
+      "id": "R12",
+      "title": "Автоматический откат модели: активная версия не прошла проверку (ЛР 6)",
+      "type": "match",
+      "events": ["model_rollback"],
+      "severity": "critical",
+      "response": "Вердикты выдаёт предыдущая проверенная версия. Расследовать подмену активной версии (как R3), восстановить её из подписанного выпуска или резервной копии, затем вернуть командой resilience.model_registry activate"
+    },
+    {
+      "id": "R13",
+      "title": "Узел CAPE исключён автоматическим выключателем (ЛР 6)",
+      "type": "match",
+      "events": ["circuit_opened"],
+      "severity": "error",
+      "response": "Проверить хост CAPE и гипервизор; пока работает резервный узел, анализ продолжается. Если исключены все узлы — вердикты по образцам не выдаются (fail closed)"
+    },
+    {
+      "id": "R14",
+      "title": "Сбой резервного копирования или восстановления (ЛР 6, ОДТ.4/ОДТ.5)",
+      "type": "match",
+      "events": ["backup_failed", "backup_verify_failed", "restore_failed"],
+      "severity": "critical",
+      "response": "Повторить копирование, проверить носитель и зеркало; при неверной подписи или изменённом архиве — расследовать как подмену резервной копии"
+    },
+    {
+      "id": "R15",
+      "title": "Среда песочницы систематически не даёт отчёт (ЛР 6)",
+      "type": "threshold",
+      "event": "environment_failed",
+      "group_by": "details.environment",
+      "count": 5,
+      "window_s": 3600,
+      "severity": "warning",
+      "response": "Вердикты идут с пометкой degraded (нет дифференциального анализа CEDBA). Проверить профиль среды и образ ВМ"
+    },
+    {
+      "id": "R16",
+      "title": "Сервис анализа перешёл в состояние down (ЛР 6, ОДТ.3)",
+      "type": "match",
+      "events": ["health_state_changed"],
+      "where": {"details.to": "down"},
+      "severity": "critical",
+      "response": "Вердикты не выдаются. Действовать по плану восстановления: компонент указан в details.problems"
     }
   ]
 }

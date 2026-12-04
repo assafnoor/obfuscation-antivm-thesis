@@ -10,6 +10,7 @@ Usage:
     print(result.explanation)
 """
 
+import contextlib
 import json
 import logging
 from dataclasses import dataclass, field
@@ -19,7 +20,7 @@ from typing import Optional, List, Dict
 import torch
 import numpy as np
 
-from core.cape_client import CapeClient, load_reports_from_disk
+from core.cape_client import CapeError, load_reports_from_disk
 from core.taint_approximator import HeuristicTaintApproximator
 from core.differential_analyzer import DifferentialAnalyzer, DifferentialResult
 from models.detector import HybridAntiVMDetector, APIVocabulary
@@ -28,7 +29,7 @@ from config import (
     VERDICT_THRESHOLD, DIFFERENTIAL_HIGH_THRESHOLD,
     MAX_SEQUENCE_LEN, TRANSFORMER_D_MODEL, TRANSFORMER_NHEAD,
     TRANSFORMER_LAYERS, TRANSFORMER_FFN_DIM, TABULAR_HIDDEN_DIM, DROPOUT,
-    SANDBOX_ENVIRONMENTS,
+    SANDBOX_ENVIRONMENTS, STATE_DIR, MODEL_REGISTRY_DIR,
 )
 from security.access_control import (
     AccessController, AccessDenied, Principal, SERVICE_PIPELINE, get_controller,
@@ -37,6 +38,9 @@ from security.audit import AuditError, AuditLogger, correlated
 from security.input_validation import ValidationError, validate_sample_file
 from security.model_integrity import IntegrityError, load_verified_checkpoint
 from security.report_sanitizer import ReportSanitizer, ReportValidationError
+from resilience.cape_failover import CapeCluster
+from resilience.jobs import JobBusy, JobJournal
+from resilience.model_registry import ModelRegistry
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +78,10 @@ class AntiVMVerdict:
     degraded:    bool = False
     warnings:    List[str] = field(default_factory=list)
 
+    # ЛР 6: which model produced the verdict and whether it is a fallback version
+    model_version:     Optional[str] = None
+    model_rolled_back: bool = False
+
     def to_json(self) -> str:
         return json.dumps({
             "sha256":       self.sha256,
@@ -81,6 +89,7 @@ class AntiVMVerdict:
             "confidence":   round(self.confidence, 4),
             "degraded":     self.degraded,
             "warnings":     self.warnings,
+            "model":        {"version": self.model_version, "rolled_back": self.model_rolled_back},
             "techniques":   self.techniques,
             "taint_chains": self.taint_chains,
             "differential": self.differential,
@@ -116,16 +125,35 @@ class AntiVMPipeline:
         device:        str = "cpu",
         use_cape:      bool = True,
         audit:         Optional[AuditLogger] = None,
+        cape:          Optional[CapeCluster] = None,
+        journal:       Optional[JobJournal] = None,
+        model_info:    Optional[dict] = None,
+        state_dir:     Optional[str] = None,
     ):
         self.model         = model.eval().to(torch.device(device))
         self.vocab         = vocab
         self.feature_names = feature_names
         self.device        = torch.device(device)
-        self.cape          = CapeClient() if use_cape else None
         self.taint_approx  = HeuristicTaintApproximator()
         self.diff_analyzer = DifferentialAnalyzer()
         self.audit         = audit or AuditLogger()
         self.sanitizer     = ReportSanitizer()
+        self.model_info    = model_info or {}
+        # ЛР 6: CAPE through the fault-tolerant cluster (several nodes, retries,
+        # breakers, partial results) and a write-ahead job journal for resuming.
+        state = Path(state_dir or STATE_DIR)
+        self.cape = None
+        if use_cape:
+            self.cape = cape or CapeCluster(state_dir=state, on_event=self._availability_event)
+        if journal is None and use_cape:
+            journal = JobJournal(state / "jobs", allowed_endpoints=self.cape.urls,
+                                 max_report_bytes=self.sanitizer.limits.max_file_bytes)
+        self.journal = journal
+
+    def _availability_event(self, event: str, details: dict) -> None:
+        """Events from the CAPE cluster → audit log (AuditError propagates: fail closed)."""
+        self.audit.record(event, outcome="failure" if event in ("environment_failed", "circuit_opened")
+                          else "success", actor=SERVICE_PIPELINE.user, role="svc_pipeline", **details)
 
     # ──────────────────────────────────────────
     #  Public API
@@ -161,15 +189,36 @@ class AntiVMPipeline:
         self.audit.record("sample_submitted", actor=SERVICE_PIPELINE.user, role="svc_pipeline",
                           sha256=sha256, size=info.size, file_type=info.file_type)
 
-        # Step 1: Dynamic analysis (multi-environment)
+        # Step 1: Dynamic analysis (multi-environment) — ЛР 6: failover, retries,
+        # partial results and a journal that lets an interrupted run resume.
         logger.info("Submitting to CAPE sandbox…")
-        reports = self.cape.analyze(info.path)
-
-        return self.analyze_from_reports(sha256, reports)
+        journal = self.journal
+        lock = journal.exclusive(sha256) if journal else contextlib.nullcontext()
+        try:
+            with lock:
+                try:
+                    outcome = self.cape.analyze(info.path, sha256, journal)
+                except CapeError as exc:
+                    self.audit.record("analysis_failed", outcome="failure", actor=SERVICE_PIPELINE.user,
+                                      role="svc_pipeline", sha256=sha256, reason=str(exc)[:300],
+                                      failures=getattr(exc, "failures", {}))
+                    raise
+                if outcome.resumed:
+                    self.audit.record("job_resumed", actor=SERVICE_PIPELINE.user, role="svc_pipeline",
+                                      sha256=sha256, environments=sorted(outcome.resumed))
+                result = self.analyze_from_reports(sha256, outcome.reports, extra_warnings=outcome.warnings)
+                if journal:
+                    journal.close(sha256, ok=True)
+                return result
+        except JobBusy as exc:
+            self.audit.record("analysis_failed", outcome="failure", actor=SERVICE_PIPELINE.user,
+                              role="svc_pipeline", sha256=sha256, reason=str(exc))
+            raise
 
     @correlated
     def analyze_from_reports(
-        self, sha256: str, reports: Dict[str, dict]
+        self, sha256: str, reports: Dict[str, dict],
+        extra_warnings: Optional[List[str]] = None,
     ) -> AntiVMVerdict:
         """
         Run analysis on pre-collected CAPE reports.
@@ -177,6 +226,11 @@ class AntiVMPipeline:
         """
         sha256 = str(sha256)[:128]
         warnings: List[str] = []
+        if self.model_info.get("rolled_back"):
+            warnings.append(
+                f"model fallback: active version {self.model_info.get('active')} failed verification, "
+                f"verdict produced by {self.model_info.get('version')}"
+            )
 
         # Trust boundary Г4: reports describe malware behaviour → untrusted input
         reports, san_stats = self.sanitizer.sanitize_reports(reports)
@@ -198,6 +252,7 @@ class AntiVMPipeline:
                 "differential analysis incomplete — missing environment(s): "
                 + ", ".join(missing) + "; verdict has reduced confidence"
             )
+        warnings.extend(w for w in (extra_warnings or []) if w not in warnings)
 
         # Step 2: Taint approximation
         vanilla_report = reports.get("env_vanilla", next(iter(reports.values())))
@@ -264,11 +319,15 @@ class AntiVMPipeline:
             explanation  = explanation,
             degraded     = degraded,
             warnings     = warnings,
+            model_version     = self.model_info.get("version"),
+            model_rolled_back = bool(self.model_info.get("rolled_back")),
         )
         # Fail closed: if the audit record cannot be written, no verdict is returned
         self.audit.record("analysis_completed", actor=SERVICE_PIPELINE.user, role="svc_pipeline",
                           sha256=sha256, verdict=verdict, confidence=round(anti_vm_prob, 4),
-                          degraded=degraded, environments=sorted(reports))
+                          degraded=degraded, environments=sorted(reports),
+                          model_version=self.model_info.get("version"),
+                          model_rolled_back=bool(self.model_info.get("rolled_back")))
         return result
 
     # ──────────────────────────────────────────
@@ -418,6 +477,7 @@ class AntiVMPipeline:
         device: str = "cpu",
         use_cape: bool = True,
         audit: Optional[AuditLogger] = None,
+        **kwargs,
     ) -> "AntiVMPipeline":
         """
         Load a trained pipeline from checkpoint.
@@ -444,7 +504,73 @@ class AntiVMPipeline:
         audit.record("model_loaded", actor=SERVICE_PIPELINE.user, role="svc_pipeline",
                      checkpoint=Path(checkpoint_path).name, sha256=verification.sha256,
                      signature_verified=verification.signature_verified)
+        return cls._from_checkpoint(checkpoint, feature_names_path, device, use_cape, audit,
+                                    model_info={"version": Path(checkpoint_path).name,
+                                                "sha256": verification.sha256}, **kwargs)
 
+    @classmethod
+    @correlated
+    def load_from_registry(
+        cls,
+        registry: Optional[str] = None,
+        feature_names_path: Optional[str] = None,
+        device: str = "cpu",
+        use_cape: bool = True,
+        audit: Optional[AuditLogger] = None,
+        allow_fallback: Optional[bool] = None,
+        **kwargs,
+    ) -> "AntiVMPipeline":
+        """
+        ЛР 6: load the active version from the model registry; if it fails
+        verification, fall back to the newest older version that passes the same
+        checks (hash, signature, weights_only). Every rejected version is recorded
+        as model_integrity_failure, the fallback as model_rollback (severity error,
+        monitoring rule R12). Nothing unverified is ever loaded.
+        """
+        audit = audit or AuditLogger()
+        reg = ModelRegistry(registry or MODEL_REGISTRY_DIR)
+        try:
+            loaded = reg.load(map_location=device, allow_fallback=allow_fallback)
+            failures = loaded.failures
+        except IntegrityError as exc:
+            failures, loaded = [("*", str(exc))], None
+        for version, reason in failures:
+            if version == "*":
+                continue
+            try:
+                audit.record("model_integrity_failure", outcome="denied", actor=SERVICE_PIPELINE.user,
+                             role="svc_pipeline", checkpoint=version, reason=reason[:300])
+            except AuditError:
+                logger.error("audit log unavailable while reporting an integrity failure")
+                if loaded is None:
+                    raise
+        if loaded is None:
+            try:
+                audit.record("model_integrity_failure", outcome="denied", actor=SERVICE_PIPELINE.user,
+                             role="svc_pipeline", checkpoint=str(reg.root.name), reason=failures[0][1][:300])
+            except AuditError:
+                logger.error("audit log unavailable while reporting an integrity failure")
+            raise IntegrityError(failures[0][1])
+
+        AccessController(audit=audit).enforce(
+            SERVICE_PIPELINE, "model_checkpoints", "read", {"integrity_verified": True},
+        )
+        if loaded.rolled_back:
+            audit.record("model_rollback", outcome="success", actor=SERVICE_PIPELINE.user, role="svc_pipeline",
+                         active=loaded.active, loaded=loaded.version,
+                         rejected=[v for v, _ in failures])
+        audit.record("model_loaded", actor=SERVICE_PIPELINE.user, role="svc_pipeline",
+                     checkpoint=loaded.version, sha256=loaded.verification.sha256,
+                     signature_verified=loaded.verification.signature_verified,
+                     rolled_back=loaded.rolled_back)
+        info = {"version": loaded.version, "sha256": loaded.verification.sha256,
+                "rolled_back": loaded.rolled_back, "active": loaded.active}
+        return cls._from_checkpoint(loaded.checkpoint, feature_names_path, device, use_cape, audit,
+                                    model_info=info, **kwargs)
+
+    @classmethod
+    def _from_checkpoint(cls, checkpoint: dict, feature_names_path: Optional[str], device: str,
+                         use_cape: bool, audit: AuditLogger, model_info: dict, **kwargs) -> "AntiVMPipeline":
         vocab = APIVocabulary(vocab=checkpoint["vocab"])
 
         # Feature names: the copy inside the checkpoint is covered by the
@@ -487,6 +613,8 @@ class AntiVMPipeline:
             device        = device,
             use_cape      = use_cape,
             audit         = audit,
+            model_info    = model_info,
+            **kwargs,
         )
 
     # ──────────────────────────────────────────
@@ -522,7 +650,10 @@ if __name__ == "__main__":
     )
     parser.add_argument("--binary",     help="Path to binary to analyze")
     parser.add_argument("--reports",    help="Path to pre-saved CAPE reports dir")
-    parser.add_argument("--model",      default="checkpoints/best_model.pt")
+    parser.add_argument("--model",      default=None,
+                        help="single checkpoint (ЛР 2 mode); default: the model registry (ЛР 6)")
+    parser.add_argument("--registry",   default=MODEL_REGISTRY_DIR,
+                        help="model registry with versions and verified rollback (ЛР 6)")
     parser.add_argument("--features",   default="checkpoints/feature_names.json")
     parser.add_argument("--no-cape",    action="store_true")
     args = parser.parse_args()
@@ -546,11 +677,22 @@ if __name__ == "__main__":
         else:
             controller.enforce(principal, "cape_reports", "read", own)
 
-        pipeline = AntiVMPipeline.load(
-            args.model, args.features,
-            use_cape = not args.no_cape,
-            audit    = controller.audit,
-        )
+        # ЛР 6: the registry is the default source; --model keeps the single-file mode.
+        model_path = args.model
+        if model_path is None and not ModelRegistry(args.registry).exists():
+            model_path = "checkpoints/best_model.pt"
+        if model_path:
+            pipeline = AntiVMPipeline.load(
+                model_path, args.features,
+                use_cape = not args.no_cape,
+                audit    = controller.audit,
+            )
+        else:
+            pipeline = AntiVMPipeline.load_from_registry(
+                args.registry, args.features,
+                use_cape = not args.no_cape,
+                audit    = controller.audit,
+            )
 
         if args.binary:
             result = pipeline.analyze(Path(args.binary))
@@ -569,5 +711,10 @@ if __name__ == "__main__":
     except AuditError as exc:
         print(f"AUDIT FAILURE (fail closed, no verdict issued): {exc}", file=sys.stderr)
         sys.exit(4)
+    except (CapeError, JobBusy) as exc:
+        # ЛР 6: the sandbox could not produce enough reports even after retries,
+        # failover and resubmission — no verdict (fail closed), job kept for resuming
+        print(f"SERVICE UNAVAILABLE (no verdict issued, retry later): {exc}", file=sys.stderr)
+        sys.exit(5)
 
     print(result.to_json())

@@ -56,6 +56,8 @@ from core.taint_approximator import HeuristicTaintApproximator
 from core.differential_analyzer import DifferentialAnalyzer
 from models.detector import AdversarialAugmenter, APIVocabulary, HybridAntiVMDetector
 from security.model_integrity import load_verified_checkpoint, write_manifest
+from resilience.atomic import atomic_write_bytes
+from resilience.training_state import TrainingCheckpointer, capture_rng, restore_rng
 from security.report_sanitizer import ReportSanitizer
 from config import (
     ACCUM_STEPS,
@@ -278,8 +280,13 @@ def build_hdf5_from_jsonl(
     vlen_str = h5py.special_dtype(vlen=bytes)
     all_labels: List[int] = []
     stored = 0
+    # ЛР 6: build under a temporary name and rename at the end. Before, a run killed
+    # during this pass left a partial cache that the next run accepted as complete
+    # ("HDF5 cache exists — skipping extraction").
+    final_path = Path(h5_path)
+    partial = final_path.with_name(final_path.name + ".partial")
 
-    with h5py.File(h5_path, "w") as f:
+    with h5py.File(partial, "w") as f:
         f.attrs["num_samples"]        = 0
         f.attrs["feature_names_json"] = "[]"
 
@@ -324,6 +331,7 @@ def build_hdf5_from_jsonl(
         f.attrs["num_samples"]        = stored
         f.attrs["feature_names_json"] = json.dumps(extractor.tabular_feature_names)
 
+    os.replace(partial, final_path)
     logger.info("Pass 1 complete: %d samples → %s", stored, h5_path)
     return all_labels
 
@@ -369,8 +377,21 @@ def encode_tokens_in_hdf5(
             )
             if (i + 1) % 1000 == 0:
                 logger.info("  … encoded %d / %d tokens", i + 1, num_samples)
+        # ЛР 6: the marker is set only after the last sample, so an interrupted
+        # pass is repeated (encoding is idempotent) instead of being skipped.
+        f.attrs["tokens_encoded"] = True
 
     logger.info("Pass 3 complete: token encoding done.")
+
+
+def tokens_already_encoded(h5_path: str, num_samples: int) -> bool:
+    """ЛР 6: the ЛР 2 check looked at sample 0 only — after a crash in Pass 3 it
+    reported "done" while later samples still held placeholder tokens."""
+    with h5py.File(h5_path, "r") as f:
+        if "tokens_encoded" in f.attrs:
+            return bool(f.attrs["tokens_encoded"])
+        # cache written before ЛР 6: Pass 3 runs in index order, so the last sample decides
+        return num_samples > 0 and f[str(num_samples - 1)]["tokens"].shape[0] > 1
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -478,9 +499,21 @@ class Trainer:
         all_labels:     List[int],       # [FIX-1, FIX-3] needed for weights & sampler
         checkpoint_dir: str = MODEL_CHECKPOINT_DIR,
         feature_names:  Optional[List[str]] = None,
+        resume:         bool = False,
+        state_dir:      Optional[str] = None,
     ) -> HybridAntiVMDetector:
+        """
+        ЛР 6: after every epoch the full training state is stored as a verifiable
+        generation in `state_dir` (default <checkpoint_dir>/train_state); with
+        resume=True training continues from the newest valid generation instead of
+        epoch 1. The best checkpoint is written atomically (write → fsync → rename).
+        """
 
         Path(checkpoint_dir).mkdir(parents=True, exist_ok=True)
+        self.resumed_from_epoch: Optional[int] = None
+        states = TrainingCheckpointer(state_dir or Path(checkpoint_dir) / "train_state")
+        if not resume:
+            states.clear()           # generations of an older run must not mix with this one
         augmenter = AdversarialAugmenter(drop_prob=0.15)
         n_workers = min(4, os.cpu_count() or 1)
 
@@ -527,8 +560,39 @@ class Trainer:
         best_val_auc     = 0.0
         patience_counter = 0
         best_path        = Path(checkpoint_dir) / "best_model.pt"
+        best_weights: Optional[dict] = None
+        best_epoch       = 0
+        start_epoch      = 1
+        stopped          = False
 
-        for epoch in range(1, MAX_EPOCHS + 1):
+        def _meta(epoch: int) -> dict:
+            return {"epoch": epoch, "val_auc": round(best_val_auc, 6), "vocab_size": vocab.size,
+                    "num_tabular": num_tabular, "producer": "models/train.py"}
+
+        if resume:
+            st, rejected = states.load_latest(map_location=self.device)
+            for r in rejected:
+                logger.warning("training state rejected: %s", r)
+            if st is not None:
+                model.load_state_dict(st["model"])
+                optimizer.load_state_dict(st["optimizer"])
+                scheduler.load_state_dict(st["scheduler"])
+                self.scaler.load_state_dict(st["scaler"])
+                best_val_auc     = float(st["best_val_auc"])
+                patience_counter = int(st["patience"])
+                best_weights     = st.get("best_model")
+                best_epoch       = int(st.get("best_epoch", 0))
+                stopped          = bool(st.get("stopped", False))
+                restore_rng(st.get("rng"))
+                start_epoch      = int(st["epoch"]) + 1
+                self.resumed_from_epoch = int(st["epoch"])
+                logger.info("Resuming training after epoch %d (best AUC %.4f)", st["epoch"], best_val_auc)
+            else:
+                logger.info("No valid training state found — starting from epoch 1")
+
+        for epoch in range(start_epoch, MAX_EPOCHS + 1):
+            if stopped:
+                break
             train_loss  = self._train_epoch(model, train_dl, criterion, optimizer)
             val_metrics = self._evaluate(model, val_dl)
             scheduler.step()
@@ -544,29 +608,37 @@ class Trainer:
             if val_metrics["auc"] > best_val_auc:
                 best_val_auc     = float(val_metrics["auc"])
                 patience_counter = 0
-                # Only plain Python / tensor types, so the checkpoint loads with
-                # torch.load(weights_only=True). Feature names travel inside the
-                # checkpoint and are therefore covered by the manifest hash.
-                torch.save({
-                    "epoch":         epoch,
-                    "model":         model.state_dict(),
-                    "val_auc":       best_val_auc,
-                    "vocab":         vocab.api_to_idx,
-                    "feature_names": list(feature_names or []),
-                }, best_path)
-                write_manifest(best_path, metadata={
-                    "epoch":        epoch,
-                    "val_auc":      round(best_val_auc, 6),
-                    "vocab_size":   vocab.size,
-                    "num_tabular":  num_tabular,
-                    "producer":     "models/train.py",
-                })
+                best_epoch       = epoch
+                best_weights     = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+                self._write_best(best_path, best_weights, epoch, best_val_auc, vocab, feature_names,
+                                 _meta(epoch))
                 logger.info("  ✓ Checkpoint saved (AUC=%.4f) + manifest", best_val_auc)
             else:
                 patience_counter += 1
                 if patience_counter >= EARLY_STOPPING_PATIENCE:
                     logger.info("Early stopping at epoch %d", epoch)
-                    break
+                    stopped = True
+
+            # ЛР 6: one verifiable generation of the full state per epoch
+            states.save({
+                "epoch":        epoch,
+                "model":        model.state_dict(),
+                "optimizer":    optimizer.state_dict(),
+                "scheduler":    scheduler.state_dict(),
+                "scaler":       self.scaler.state_dict(),
+                "best_val_auc": best_val_auc,
+                "best_epoch":   best_epoch,
+                "best_model":   best_weights,
+                "patience":     patience_counter,
+                "stopped":      stopped,
+                "rng":          capture_rng(),
+            })
+
+        # ЛР 6: write the best checkpoint once more from memory, so a torn write of an
+        # earlier epoch (crash between checkpoint and manifest) cannot survive the run.
+        if best_weights is not None:
+            self._write_best(best_path, best_weights, best_epoch, best_val_auc, vocab, feature_names,
+                             _meta(best_epoch))
 
         # Reload through the same verified path used at inference (CWE-502 fix:
         # was weights_only=False, which can execute code from a crafted file).
@@ -574,6 +646,28 @@ class Trainer:
         model.load_state_dict(checkpoint["model"])
         logger.info("Training complete. Best val AUC: %.4f", best_val_auc)
         return model
+
+    @staticmethod
+    def _write_best(best_path: Path, weights: dict, epoch: int, val_auc: float, vocab,
+                    feature_names, metadata: dict) -> None:
+        """
+        Only plain Python / tensor types, so the checkpoint loads with
+        torch.load(weights_only=True). Feature names travel inside the
+        checkpoint and are therefore covered by the manifest hash.
+        ЛР 6: written to a temporary file and renamed (never torn); the manifest
+        is replaced the same way right after.
+        """
+        import io
+        buf = io.BytesIO()
+        torch.save({
+            "epoch":         epoch,
+            "model":         weights,
+            "val_auc":       val_auc,
+            "vocab":         vocab.api_to_idx,
+            "feature_names": list(feature_names or []),
+        }, buf)
+        atomic_write_bytes(best_path, buf.getvalue(), mode=0o644)
+        write_manifest(best_path, metadata=metadata)
 
     # [FIX-4] ─────────────────────────────────────────────────────────────
     @torch.no_grad()
@@ -783,6 +877,9 @@ def run_training(
     data_path: str,
     h5_path: str = HDF5_FEATURES_PATH,
     checkpoint_dir: str = MODEL_CHECKPOINT_DIR,
+    resume: bool = False,
+    publish: bool = True,
+    actor: str = "ml_engineer",
 ) -> dict:
     """
     Full pipeline:
@@ -849,8 +946,7 @@ def run_training(
     logger.info("Vocabulary size: %d", vocab.size)
 
     # ── Pass 3 ───────────────────────────────────────────────────────────
-    with h5py.File(h5_path, "r") as f:
-        tokens_encoded = f["0"]["tokens"].shape[0] > 1
+    tokens_encoded = tokens_already_encoded(h5_path, num_samples)
 
     if not tokens_encoded:
         logger.info("Pass 3 — encoding tokens into HDF5…")
@@ -869,6 +965,7 @@ def run_training(
         all_labels     = all_labels,           # [FIX-1, FIX-3]
         checkpoint_dir = checkpoint_dir,
         feature_names  = extractor.tabular_feature_names,
+        resume         = resume,
     )
 
     # ── [FIX-4] Threshold calibration ────────────────────────────────────
@@ -890,10 +987,25 @@ def run_training(
         vocab        = vocab,
         threshold    = best_threshold,   # [FIX-4] calibrated, not 0.5
     )
+    # ── ЛР 6: publish into the versioned registry (atomic activation, rollback) ──
+    registry_version = None
+    if publish:
+        from resilience.model_registry import ModelRegistry
+        registry_version = ModelRegistry(Path(checkpoint_dir) / "registry").publish(
+            Path(checkpoint_dir) / "best_model.pt",
+            metadata={"test_auc": round(float(test_metrics.get("auc", 0.0)), 6),
+                      "threshold": float(best_threshold)},
+            actor=actor,
+        )
+        logger.info("Published to model registry as %s", registry_version)
+    TrainingCheckpointer(Path(checkpoint_dir) / "train_state").clear()   # the run is complete
+
     return {
         "test":       {k: float(v) for k, v in test_metrics.items()},
         "threshold":  float(best_threshold),
         "checkpoint": str(Path(checkpoint_dir) / "best_model.pt"),
+        "registry_version": registry_version,
+        "resumed_from_epoch": trainer.resumed_from_epoch,
     }
 
 
@@ -901,8 +1013,11 @@ if __name__ == "__main__":
     import sys
     from security.access_control import AccessDenied, Principal, get_controller
 
-    _data  = sys.argv[1] if len(sys.argv) > 1 else "data/dataset.jsonl"
-    _cache = sys.argv[2] if len(sys.argv) > 2 else HDF5_FEATURES_PATH
+    _flags = {a for a in sys.argv[1:] if a.startswith("--")}
+    _pos   = [a for a in sys.argv[1:] if not a.startswith("--")]
+    _data  = _pos[0] if len(_pos) > 0 else "data/dataset.jsonl"
+    _cache = _pos[1] if len(_pos) > 1 else HDF5_FEATURES_PATH
+    _resume = "--resume" in _flags          # ЛР 6: continue an interrupted run
 
     # ЛР 5: one correlation id for all records of this training run
     import uuid
@@ -918,9 +1033,15 @@ if __name__ == "__main__":
         print(f"ACCESS DENIED: {exc}\nTraining requires ANTIVM_ROLE=ml_engineer", file=sys.stderr)
         sys.exit(3)
 
-    _result = run_training(_data, _cache)
+    _result = run_training(_data, _cache, resume=_resume, actor=_principal.user)
+    if _result.get("resumed_from_epoch"):
+        _controller.audit.record("training_resumed", actor=_principal.user, role=_principal.role_label,
+                                 dataset=Path(_data).name, after_epoch=_result["resumed_from_epoch"])
     _controller.audit.record(
         "model_trained", actor=_principal.user, role=_principal.role_label,
         dataset=Path(_data).name, checkpoint=_result["checkpoint"],
         test_auc=round(_result["test"].get("auc", 0.0), 4), threshold=_result["threshold"],
     )
+    if _result.get("registry_version"):
+        _controller.audit.record("model_published", actor=_principal.user, role=_principal.role_label,
+                                 version=_result["registry_version"], source="best_model.pt", activated=True)

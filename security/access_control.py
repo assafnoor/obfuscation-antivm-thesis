@@ -42,6 +42,7 @@ ROLES: FrozenSet[str] = frozenset({
 RESOURCES: FrozenSet[str] = frozenset({
     "samples", "analysis_tasks", "cape_reports", "verdicts", "retrain_queue",
     "datasets", "model_checkpoints", "configuration", "accounts_roles", "audit_logs",
+    "backups", "service_health",                                 # ЛР 6
 })
 ACTIONS: FrozenSet[str] = frozenset({
     "read", "create", "update", "delete", "execute", "approve", "append", "read_hash",

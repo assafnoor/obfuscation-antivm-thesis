@@ -35,6 +35,7 @@ CATEGORIES: Mapping[str, tuple] = {
     "model":    ("Целостность и жизненный цикл моделей (граница Г5)", 730),
     "crypto":   ("Ключи и криптографические операции (ЛР 4)", 730),
     "audit":    ("Функционирование подсистемы регистрации событий", 730),
+    "availability": ("Отказоустойчивость, резервирование и восстановление (ЛР 6, ОДТ)", 730),
 }
 
 
@@ -81,6 +82,17 @@ _EVENTS = [
               "Модель не прошла проверку манифеста/подписи и не загружена"),
     EventType("model_trained", "model", "notice", "models/train.py (CLI)",
               "Обучена модель: кто, датасет, контрольная точка, AUC, порог"),
+    # ── model lifecycle in the registry (ЛР 6, ОДТ.2 / ОДТ.3) ─────────────
+    EventType("model_published", "model", "notice", "resilience/model_registry.py: publish",
+              "Новая версия модели помещена в реестр и сделана активной"),
+    EventType("model_activated", "model", "warning", "resilience/model_registry.py: activate (CLI)",
+              "Активная версия переключена вручную (откат или повышение): с какой на какую, кем"),
+    EventType("model_rollback", "model", "error", "pipeline.py: AntiVMPipeline.load_from_registry",
+              "Автоматический откат: активная версия не прошла проверку, загружена предыдущая проверенная"),
+    EventType("model_revoked", "model", "warning", "resilience/model_registry.py: revoke (CLI)",
+              "Версия модели отозвана и больше не загружается, в том числе при откате"),
+    EventType("training_resumed", "model", "notice", "models/train.py: Trainer.fit",
+              "Обучение продолжено с сохранённого состояния после прерывания: эпоха"),
     # ── keys and cryptography (ЛР 4) ──────────────────────────────────────
     EventType("key_rotated", "crypto", "notice", "security/keystore.py: KeyStore.rotate",
               "Ротация ключа: назначение, новый ключ, выведенные ключи"),
@@ -109,6 +121,33 @@ _EVENTS = [
               "Проверка целостности журнала не пройдена"),
     EventType("alert_raised", "audit", "warning", "security/audit_monitor.py",
               "Сработало правило мониторинга (журнал оповещений)", variable_severity=True),
+    # ── fault tolerance (ЛР 6, ОДТ.1–ОДТ.5) ───────────────────────────────
+    EventType("cape_failover", "availability", "warning", "resilience/cape_failover.py",
+              "Задание CAPE отправлено на резервный узел: среда, узел, причины"),
+    EventType("circuit_opened", "availability", "error", "resilience/circuit_breaker.py",
+              "Узел исключён из работы автоматическим выключателем: число отказов, последняя ошибка"),
+    EventType("circuit_closed", "availability", "notice", "resilience/circuit_breaker.py",
+              "Узел снова доступен, выключатель замкнут: длительность простоя"),
+    EventType("environment_failed", "availability", "warning", "resilience/cape_failover.py",
+              "Среда песочницы не дала отчёт после всех попыток; вердикт будет помечен degraded"),
+    EventType("job_resumed", "availability", "notice", "pipeline.py: AntiVMPipeline.analyze",
+              "Анализ продолжен по журналу заданий после сбоя: какие среды взяты из журнала"),
+    EventType("backup_created", "availability", "notice", "resilience/backup.py: create",
+              "Создана резервная копия: идентификатор, состав, размер, SHA-256, копия на втором носителе"),
+    EventType("backup_failed", "availability", "error", "resilience/backup.py: create",
+              "Резервное копирование не выполнено: причина"),
+    EventType("backup_verified", "availability", "notice", "resilience/backup.py: verify",
+              "Резервная копия проверена (подпись, шифртекст; при полной проверке — восстановление в песочницу)"),
+    EventType("backup_verify_failed", "availability", "critical", "resilience/backup.py: verify",
+              "Резервная копия не прошла проверку (подмена, повреждение, неверная подпись)"),
+    EventType("restore_completed", "availability", "warning", "resilience/backup.py: restore",
+              "Выполнено восстановление из резервной копии: копия, компоненты, RTO, RPO"),
+    EventType("restore_failed", "availability", "error", "resilience/backup.py: restore",
+              "Восстановление не выполнено: причина"),
+    EventType("backups_pruned", "availability", "notice", "resilience/backup.py: prune",
+              "Удалены резервные копии с истёкшим сроком хранения (схема GFS)"),
+    EventType("health_state_changed", "availability", "warning", "resilience/health.py",
+              "Изменилось состояние сервиса (ok / degraded / down) и его компонентов", variable_severity=True),
 ]
 
 CATALOGUE: Dict[str, EventType] = {e.name: e for e in _EVENTS}

@@ -60,7 +60,7 @@ DEFAULT_CHUNK = 64 * 1024
 MAX_CHUNK = 16 * 1024 * 1024
 MAX_HEADER = 64 * 1024
 SLOT_BYTES = 256
-OBJECT_TYPES = ("sample", "report", "dataset", "model", "verdict")
+OBJECT_TYPES = ("sample", "report", "dataset", "model", "verdict", "backup")   # "backup": ЛР 6
 SUITES = ("AES-256-GCM", "ChaCha20-Poly1305", "GOST-Kuznyechik-CTR-OMAC")
 DEFAULT_SUITE = "AES-256-GCM"
 
