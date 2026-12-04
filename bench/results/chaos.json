@@ -1,0 +1,355 @@
+{
+  "environment": {
+    "python": "3.13.18",
+    "torch": "2.15.0+cu132",
+    "cpus": 2
+  },
+  "cape": [
+    {
+      "id": "K1",
+      "title": "Контроль: сбоев нет",
+      "lr5": {
+        "outcome": "вердикт",
+        "clean_exit": true,
+        "sandbox_runs": 3,
+        "failure_audited": false,
+        "seconds": 0.37
+      },
+      "lr6": {
+        "outcome": "вердикт",
+        "clean_exit": true,
+        "sandbox_runs": 3,
+        "failure_audited": false,
+        "availability_events": [],
+        "seconds": 0.38,
+        "warnings": []
+      }
+    },
+    {
+      "id": "F1",
+      "title": "Обрыв соединения при опросе статуса",
+      "lr5": {
+        "outcome": "нет вердикта (ConnectionError)",
+        "clean_exit": false,
+        "sandbox_runs": 3,
+        "failure_audited": false,
+        "seconds": 0.09
+      },
+      "lr6": {
+        "outcome": "вердикт",
+        "clean_exit": true,
+        "sandbox_runs": 3,
+        "failure_audited": false,
+        "availability_events": [],
+        "seconds": 0.48,
+        "warnings": []
+      }
+    },
+    {
+      "id": "F2",
+      "title": "Перезапуск API CAPE: 3 ответа 503 (Retry-After: 1)",
+      "lr5": {
+        "outcome": "нет вердикта (CapeError)",
+        "clean_exit": false,
+        "sandbox_runs": 0,
+        "failure_audited": false,
+        "seconds": 0.0
+      },
+      "lr6": {
+        "outcome": "вердикт",
+        "clean_exit": true,
+        "sandbox_runs": 3,
+        "failure_audited": false,
+        "availability_events": [],
+        "seconds": 3.39,
+        "warnings": []
+      }
+    },
+    {
+      "id": "F3",
+      "title": "Основной узел CAPE недоступен, резервный исправен",
+      "lr5": {
+        "outcome": "нет вердикта (ConnectionError)",
+        "clean_exit": false,
+        "sandbox_runs": 0,
+        "failure_audited": false,
+        "seconds": 0.0
+      },
+      "lr6": {
+        "outcome": "вердикт",
+        "clean_exit": true,
+        "sandbox_runs": 3,
+        "failure_audited": false,
+        "availability_events": [
+          "cape_failover",
+          "circuit_opened"
+        ],
+        "seconds": 2.17,
+        "warnings": [
+          "CAPE failover: 3 request(s) served by a standby node"
+        ]
+      }
+    },
+    {
+      "id": "F4",
+      "title": "Однократный сбой ВМ среды env_hardened",
+      "lr5": {
+        "outcome": "нет вердикта (CapeError)",
+        "clean_exit": false,
+        "sandbox_runs": 3,
+        "failure_audited": false,
+        "seconds": 0.22
+      },
+      "lr6": {
+        "outcome": "вердикт",
+        "clean_exit": true,
+        "sandbox_runs": 4,
+        "failure_audited": false,
+        "availability_events": [
+          "cape_failover"
+        ],
+        "seconds": 0.44,
+        "warnings": [
+          "CAPE failover: 1 request(s) served by a standby node"
+        ]
+      }
+    },
+    {
+      "id": "F5",
+      "title": "Среда env_baremetal_mimic неисправна постоянно",
+      "lr5": {
+        "outcome": "нет вердикта (CapeError)",
+        "clean_exit": false,
+        "sandbox_runs": 3,
+        "failure_audited": false,
+        "seconds": 0.31
+      },
+      "lr6": {
+        "outcome": "вердикт (degraded)",
+        "clean_exit": true,
+        "sandbox_runs": 4,
+        "failure_audited": true,
+        "availability_events": [
+          "cape_failover",
+          "environment_failed"
+        ],
+        "seconds": 0.4,
+        "warnings": [
+          "differential analysis incomplete — missing environment(s): env_baremetal_mimic; verdict has reduced confidence",
+          "sandbox environment env_baremetal_mimic unavailable: task 1 failed_analysis on http://127.0.0.1:45715/apiv2 (after 2 attempt(s))",
+          "CAPE failover: 1 request(s) served by a standby node"
+        ]
+      }
+    },
+    {
+      "id": "F6",
+      "title": "Недоступны все узлы CAPE",
+      "lr5": {
+        "outcome": "нет вердикта (ConnectionError)",
+        "clean_exit": false,
+        "sandbox_runs": 0,
+        "failure_audited": false,
+        "seconds": 0.0
+      },
+      "lr6": {
+        "outcome": "нет вердикта (CapeUnavailable)",
+        "clean_exit": true,
+        "sandbox_runs": 0,
+        "failure_audited": true,
+        "availability_events": [
+          "circuit_opened",
+          "environment_failed"
+        ],
+        "seconds": 4.23
+      }
+    },
+    {
+      "id": "F7",
+      "title": "Процесс конвейера убит во время ожидания отчётов, повторный запуск",
+      "lr5": {
+        "outcome": "вердикт со 2-го запуска",
+        "clean_exit": true,
+        "sandbox_runs": 6,
+        "failure_audited": false,
+        "seconds": 0.5
+      },
+      "lr6": {
+        "outcome": "вердикт со 2-го запуска",
+        "clean_exit": true,
+        "sandbox_runs": 3,
+        "failure_audited": false,
+        "availability_events": [
+          "job_resumed"
+        ],
+        "seconds": 0.36,
+        "warnings": [
+          "resumed after interruption: env_baremetal_mimic, env_hardened, env_vanilla taken from the job journal"
+        ]
+      }
+    },
+    {
+      "id": "F8",
+      "title": "Переполнение диска журнала в момент выдачи вердикта, повторный запуск",
+      "lr5": {
+        "outcome": "вердикт со 2-го запуска",
+        "clean_exit": true,
+        "sandbox_runs": 6,
+        "failure_audited": false,
+        "seconds": 0.76
+      },
+      "lr6": {
+        "outcome": "вердикт со 2-го запуска",
+        "clean_exit": true,
+        "sandbox_runs": 3,
+        "failure_audited": false,
+        "availability_events": [
+          "job_resumed"
+        ],
+        "seconds": 0.39,
+        "warnings": [
+          "resumed after interruption: env_baremetal_mimic, env_hardened, env_vanilla taken from the job journal"
+        ]
+      }
+    }
+  ],
+  "models": [
+    {
+      "id": "M1",
+      "title": "Повреждена активная контрольная точка",
+      "lr5": "модель не загружена → вердикты не выдаются до ручного восстановления",
+      "lr6": "вердикт моделью v000001 (откат с v000002, model_rollback)",
+      "lr6_events": [
+        "model_integrity_failure",
+        "model_rollback",
+        "model_loaded"
+      ],
+      "health": "degraded: active v000002 FAILED verification; fallback v000001 would be loaded (v000002: best_model.pt: SHA-256/size does not match its manifest — refusing to load)"
+    },
+    {
+      "id": "M2",
+      "title": "SIGKILL во время записи новой модели (48 МиБ, 20 попыток)",
+      "write_seconds": {
+        "inplace": 0.103,
+        "registry": 0.232
+      },
+      "lr5": {
+        "ok": 1,
+        "broken": 19
+      },
+      "lr6": {
+        "ok": 20,
+        "broken": 0
+      }
+    }
+  ],
+  "training": [
+    {
+      "id": "T1",
+      "title": "Обучение убито после 3-й эпохи из 5",
+      "lr5": {
+        "epochs_after_restart": 5,
+        "lost_epochs": 3,
+        "seconds_after_kill": 39.9,
+        "seconds_before_kill": 24.0
+      },
+      "lr6": {
+        "epochs_after_restart": 2,
+        "lost_epochs": 0,
+        "seconds_after_kill": 18.6,
+        "seconds_before_kill": 22.3
+      }
+    },
+    {
+      "id": "T2",
+      "title": "Прерывание (Ctrl-C) на этапе кодирования токенов HDF5",
+      "lr5": {
+        "pass3_repeated": false,
+        "samples": 80,
+        "samples_without_tokens": 41
+      },
+      "lr6": {
+        "pass3_repeated": true,
+        "samples": 80,
+        "samples_without_tokens": 0
+      }
+    },
+    {
+      "id": "T3",
+      "title": "Прерывание (Ctrl-C) на этапе извлечения признаков в HDF5",
+      "lr5": {
+        "cache_accepted": true,
+        "num_samples_seen": 0,
+        "next_run": "кэш принят как готовый; 0 образцов → обучение падает при каждом запуске до ручного удаления файла"
+      },
+      "lr6": {
+        "cache_accepted": false,
+        "num_samples_seen": null,
+        "next_run": "частичный файл .partial не принимается; извлечение выполняется заново"
+      }
+    }
+  ],
+  "backups": [
+    {
+      "id": "B1",
+      "title": "Потерян диск с моделями, хранилищем ключей и журналом аудита",
+      "lr5": "восстановить нечего: модели, ключи (и всё, что ими зашифровано) и журнал утрачены",
+      "lr6": "восстановлено из 20261204T115808Z-dd0474: audit, keystore, models; активная модель v000003; хранилище ключей открывается; цепочка журнала цела",
+      "backup_seconds": 0.209,
+      "archive_bytes": 8057476,
+      "files": 9,
+      "deep_verify_seconds": 0.136,
+      "rto_seconds": 0.138,
+      "rpo_hours": 0.0
+    },
+    {
+      "id": "B2",
+      "title": "Новейшая резервная копия повреждена на обоих носителях",
+      "lr5": "резервных копий нет",
+      "lr6": "копия 20261204T115809Z-3e5d18 отвергнута, использована 20261204T115808Z-dd0474"
+    },
+    {
+      "id": "B3",
+      "title": "Подложенная копия (у нарушителя только открытый ключ получателя)",
+      "lr5": "резервных копий нет",
+      "lr6": "отвергнута: manifest is not signed but a verification key is configured"
+    }
+  ],
+  "health": [
+    {
+      "situation": "Резервных копий нет",
+      "state": "degraded",
+      "problems": [
+        "backups: no backups — data loss on a disk failure"
+      ]
+    },
+    {
+      "situation": "Всё исправно (резервная копия создана)",
+      "state": "ok",
+      "problems": []
+    },
+    {
+      "situation": "Резервный узел CAPE недоступен",
+      "state": "degraded",
+      "problems": [
+        "cape: redundancy lost: http://127.0.0.1:40539/apiv2=up/breaker closed, http://127.0.0.1:41841/apiv2=DOWN/breaker closed"
+      ]
+    },
+    {
+      "situation": "+ активная модель повреждена",
+      "state": "degraded",
+      "problems": [
+        "model: active v000002 FAILED verification; fallback v000001 would be loaded (v000002: best_model.pt: SHA-256/size does not match its manifest — refusing to load)",
+        "cape: redundancy lost: http://127.0.0.1:40539/apiv2=up/breaker closed, http://127.0.0.1:41841/apiv2=DOWN/breaker closed"
+      ]
+    },
+    {
+      "situation": "+ основной узел CAPE недоступен",
+      "state": "down",
+      "problems": [
+        "model: active v000002 FAILED verification; fallback v000001 would be loaded (v000002: best_model.pt: SHA-256/size does not match its manifest — refusing to load)",
+        "cape: no CAPE node reachable — binaries cannot be analysed: http://127.0.0.1:40539/apiv2=DOWN/breaker closed, http://127.0.0.1:41841/apiv2=DOWN/breaker closed"
+      ]
+    }
+  ],
+  "seconds": 192.7
+}
