@@ -1,4 +1,4 @@
-# Безопасность системы обнаружения Anti-VM — ЛР 1–5 в коде
+# Безопасность системы обнаружения Anti-VM — ЛР 1–6 в коде
 
 Этот раздел показывает, как результаты лабораторных работ по дисциплине
 «Технологии защиты программного обеспечения» применены к коду ВКР.
@@ -10,6 +10,7 @@
 | [03_access_control_ssdlc.md](03_access_control_ssdlc.md) | ЛР 3 | Матрица контроля доступа как код, атрибутные условия П-1…П-8, разделение обязанностей, SSDLC, конвейер CI/CD с 8 контрольными точками, матрица трассировки |
 | [../LAB4_CRYPTO.md](../LAB4_CRYPTO.md) | ЛР 4 | Иерархия ключей, шифрование «в покое» (AVENC), ГОСТ-набор, TLS 1.3 / mTLS, Argon2id |
 | [05_audit.md](05_audit.md) | ЛР 5 | Схема аудита по мерам РСБ.1–РСБ.8: каталог событий, якоря Ed25519, ротация, пересылка на коллектор, мониторинг и отчёты; сравнение атак ЛР 2 / ЛР 5 |
+| [06_fault_tolerance.md](06_fault_tolerance.md) | ЛР 6 | План отказоустойчивости по мерам ОДТ.1–ОДТ.5: резервные узлы CAPE, повторы, автоматические выключатели, журнал заданий, реестр моделей с проверенным откатом, возобновление обучения, зашифрованные подписанные резервные копии, контроль состояния; сравнение сбоев ЛР 2/5 / ЛР 6 |
 
 Статусы в таблицах: **Реализовано** — есть в коде и покрыто тестами;
 **Частично** — реализована часть меры; **Проект** — описано в ЛР, но требует
@@ -56,12 +57,14 @@ python -m security.model_integrity verify checkpoints/best_model.pt --pubkey ~/a
 | `ANTIVM_MODEL_SIGNING_KEY`, `ANTIVM_MODEL_VERIFY_KEY`, `ANTIVM_REQUIRE_SIGNED_MODEL` | Ключи Ed25519 для манифестов; `1` — принимать только подписанные модели |
 | `ANTIVM_MAX_SAMPLE_BYTES`, `ANTIVM_MAX_REPORT_BYTES`, `ANTIVM_MAX_REPORT_CALLS`, `ANTIVM_MAX_MODEL_BYTES` | Ограничения размеров (CWE-400) |
 | `CAPE_CA_BUNDLE`, `CAPE_CLIENT_CERT`, `CAPE_CLIENT_KEY`, `ANTIVM_ALLOW_INSECURE_CAPE` | TLS / mTLS к CAPE; явное разрешение HTTP в изолированной лаборатории |
+| `CAPE_API_URLS`, `ANTIVM_RETRY_*`, `ANTIVM_BREAKER_*`, `ANTIVM_STATE_DIR`, `ANTIVM_MODEL_REGISTRY`, `ANTIVM_MODEL_FALLBACK` / `_MIN_VERSION`, `ANTIVM_BACKUP_*` | ЛР 6: узлы CAPE, повторы и выключатели, журнал заданий, реестр моделей и откат, резервное копирование (см. [06_fault_tolerance.md](06_fault_tolerance.md)) |
 
 ### Проверки локально
 
 ```bash
 pip install -r requirements-dev.txt pre-commit && pre-commit install
 python -m pytest                                          # КТ 5
+python -m resilience.health --no-cape                     # ЛР 6: ok / degraded / down
 bandit -c pyproject.toml -r . -lll                        # КТ 3
 semgrep scan --config .semgrep/ --error --severity ERROR --metrics off
 python scripts/pip_audit_gate.py -- -r requirements.lock --require-hashes --disable-pip   # КТ 4

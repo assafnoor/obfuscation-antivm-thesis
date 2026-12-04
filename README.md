@@ -144,10 +144,14 @@ Step-by-step details for every path are in [`docs/GUIDE.md` §7](docs/GUIDE.md).
 ## Security
 
 The security labs (ЛР 1–3: threat model, security architecture, access-control matrix and
-SSDLC) are applied to this code base — see **[`docs/security/`](docs/security/README.md)**.
+SSDLC; ЛР 4 cryptography; ЛР 5 audit; ЛР 6 fault tolerance) are applied to this code base —
+see **[`docs/security/`](docs/security/README.md)**.
 
 * `security/` — sample validation, CAPE-report sanitizer, signed model manifests with safe
   `torch.load`, hash-chained audit log, deny-by-default role/attribute access control.
+* `resilience/` (ЛР 6) — several CAPE nodes with retries, circuit breakers and resumable
+  jobs; versioned model registry with verified rollback; resumable training; encrypted,
+  signed backups with tested restore; health checks (`python -m resilience.health`).
 * `.github/workflows/security.yml` — eight quality gates: secrets, locked build, SAST, SCA + SBOM,
   tests and fuzzing, model check, signing and verification of releases.
 * `python -m pytest` runs the security test-suite (including one test per cell of the access matrix).
