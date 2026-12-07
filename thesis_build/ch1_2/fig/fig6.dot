@@ -1,0 +1,27 @@
+digraph G {
+  graph [rankdir=TB, nodesep=0.35, ranksep=0.25, dpi=300, pad=0.15, newrank=true];
+  node  [shape=box, style="rounded", fontname="Liberation Serif", fontsize=12, margin="0.14,0.06", penwidth=1.0, width=3.3];
+  edge  [arrowsize=0.7, penwidth=0.9, fontname="Liberation Serif", fontsize=10];
+
+  a [label="Калибровка (E1–E7)\nфункции, написанные вручную;\n208 программ RandomFuns (seed 1–5)"];
+  b [label="Демонстрационный этап\n6 исходных программ, 216 образцов"];
+  c [label="Пилотный этап\n160 программ, не использованных ранее,\n5280 образцов"];
+  d [label=<Расчёт объёма выборки<BR/>N<SUB><FONT POINT-SIZE="9">id</FONT></SUB> = 59 на страту → 180 программ>];
+  e [label="Подтверждающий этап\n180 программ, не использованных ранее,\n5940 образцов"];
+  f [label="Перенос: Coreutils 9.10\n56 функций, 840 образцов"];
+  g [label="Перенос: SQLite 3.54.1\n60 функций, 900 образцов"];
+
+  a2 [shape=plaintext, width=2.9, label="модель роста, гипотезы H1–H10,\nпоправки по итогам калибровки"];
+  b2 [shape=plaintext, width=2.9, label="апостериорные правила B1–B6\n→ регистрируются как предсказания"];
+  c2 [shape=plaintext, width=2.9, label="проверка B1–B6, тесты T1–T12,\nдисперсия; правила B7–B10"];
+  e2 [shape=plaintext, width=2.9, label="повторная проверка всех правил\nи тестов, проверка B7–B10"];
+  g2 [shape=plaintext, width=2.9, label="предсказания P1–P4 и описательный\nпункт P5 зарегистрированы до данных"];
+
+  a -> b -> c -> d -> e -> f -> g;
+  {rank=same; a; a2;} {rank=same; b; b2;} {rank=same; c; c2;} {rank=same; e; e2;} {rank=same; g; g2;}
+  a -> a2 [style=dashed, arrowhead=none];
+  b -> b2 [style=dashed, arrowhead=none];
+  c -> c2 [style=dashed, arrowhead=none];
+  e -> e2 [style=dashed, arrowhead=none];
+  g -> g2 [style=dashed, arrowhead=none];
+}

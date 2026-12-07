@@ -1,0 +1,7 @@
+== identities and post-hoc rules (counts; §7.9) ==
+  H2/m2 F_sb: V = V0 + m + 1: 160/160 hold; violations 0 (...)
+  H2/m2 F_gb: V = V0 + m   (= B6): 152/160 hold; violations 8 (...)
+     e.g. [..., ('s07_seed9_b1', 'F_gb', 'V=16 pred=17 m=12'), ...]
+  H3 dV = k, AO on original — singles AO_k{1,2,4,8}: 640/640 hold; violations 0 (...)
+  B1 R-a: dV = k - 1, AO on flattened code (F-AO*): 640/640 hold; violations 0 (...)
+  H8' (m9) AO->F: I = m' - m exactly: 640/640 hold; violations 0 (...)

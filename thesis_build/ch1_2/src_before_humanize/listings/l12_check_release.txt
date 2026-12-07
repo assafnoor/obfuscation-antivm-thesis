@@ -1,0 +1,9 @@
+$ git clone https://github.com/assafnoor/dobf-dataset && cd dobf-dataset
+$ python3 check_release.py
+P1 validator self-test: 28 of 28 self-tests passed
+P1 13176 sample records, 768 source records; coreutils/ok 816,
+   coreutils/tigress_error 24, large/equivalence_failure 2, large/ok 682,
+   large/tigress_error 216, synthetic/ok 11436
+P2/P6 14111 files, 121.2 MB in total
+P3 MANIFEST.sha256: 14110 entries
+ALL CHECKS PASSED (P1, P2, P3, P6)

@@ -1,0 +1,8 @@
+# reports_full/step1.log: генерация, компиляция, 10 запусков (validate_generated.py)
+seed=9: PASS runtime=10/10 sha256=7c89dcb0a24c9188285f0bf74f94149eade2bebae1fe410deacd3c4e730cc6df
+# validation_runs_full/s07_seed9_b1/validity.txt: метрики, детерминированность, UBSan
+tigress_metrics_exit=0 ubsan_compile_exit=0 deterministic=ok ubsan=clean
+# validation_runs_full/s07_seed9_b1/metrics_V0.json: запись McCabe для SECRET_1
+{"metric": "McCabe", "name": "SECRET_1", "E": 20, "N": 17, "P": 1, "value": 5}
+# там же, запись Halstead (фрагмент): N_H0 = N_1 + N_2 = 174 + 45
+{"metric": "Halstead", "name": "SECRET_1", ..., "N_1": 174, "N_2": 45, ..., "N": 219, ...}

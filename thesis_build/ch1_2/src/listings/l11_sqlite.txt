@@ -1,0 +1,8 @@
+# lrg_work/samples/results.tsv, функция sqlite3_decimal_init (столбцы: recipe tigress_rc
+#   compile_link_rc equivalence mismatches m_blocks n_new tigress_s max_rss_kb seconds)
+AO_k1   0   0     pass  0   0  0    13.2  1219420    19.9
+EA_R1   0   0     pass  0   0  0    12.3  1231964    19.0
+SP      0   0     pass  0   0  2    11.9  1232836    53.0
+F_sb   -9   None  FAIL  17  0  0   616.5  5559908   616.7
+F_sc   -9   None  FAIL  17  0  0  1140.1  5574432  1140.2
+AO-F   -9   None  FAIL  17  0  0  1784.2  5580012  1784.3

@@ -1,0 +1,20 @@
+digraph B {
+  graph [rankdir=TB, nodesep=0.12, ranksep=0.45, fontname="Liberation Serif", dpi=300, pad=0.1];
+  node  [shape=box, style="rounded", fontname="Liberation Serif", fontsize=13, margin="0.08,0.05", penwidth=1.0];
+  edge  [arrowsize=0.6, penwidth=0.8];
+  init [label="next := 4"];
+  loop [label="while (1)"];
+  sw   [shape=diamond, label="switch (next)"];
+  init -> loop -> sw;
+  subgraph cluster_cases { style=invis;
+    c4 [label="4"]; c3 [label="3"]; c0 [label="0", shape=diamond]; c5 [label="5", shape=diamond]; c1 [label="1", shape=diamond];
+    c6 [label="6", shape=diamond]; c9 [label="9"]; c8 [label="8"]; c11 [label="11"]; c7 [label="7"]; c10 [label="10"]; c2 [label="2"]; cd [label="default"];
+  }
+  {rank=same; c4; c3; c0; c5; c1; c6; c9; c8; c11; c7; c10; c2; cd;}
+  sw -> {c4 c3 c0 c5 c1 c6 c9 c8 c11 c7 c10 c2 cd};
+  back [label="break → while (1)", shape=box, style="rounded,dashed"];
+  {c4 c3 c9 c8 c11 c7 c10 cd} -> back;
+  c0 -> back; c0 -> back; c5 -> back; c5 -> back; c1 -> back; c1 -> back; c6 -> back; c6 -> back;
+  ret [label="return"];
+  c2 -> ret;
+}

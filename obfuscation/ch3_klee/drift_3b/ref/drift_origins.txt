@@ -1,0 +1,9 @@
+confirm s03_seed20_b1 O2/b1
+confirm s05_seed23_b1 O1/b1
+confirm s14_seed18_b1 O2/b1
+full s15_seed9_b3 O2/b3
+confirm s07_seed22_b3 O3/b3
+confirm s13_seed21_b3 O2/b3
+full s05_seed12_b1 O2/b1
+confirm x4_seed19_b1 O3/b1
+confirm x1_seed23_b3 O3/b3

@@ -1,0 +1,13 @@
+$ cd samples_pilot/s07_seed9_b1__F_sb && ls
+compile.log  metrics_s0.json  metrics_s1.json  obfuscated.c  original.c  tigress.log
+# metrics_s0.json - до Flatten (совпадает с metrics_V0.json исходной программы)
+{"metric": "McCabe", "name": "SECRET_1", "E": 20, "N": 17, "P": 1, "value": 5}
+# metrics_s1.json - после Flatten
+{"metric": "McCabe", "name": "SECRET_1", "E": 69, "N": 53, "P": 1, "value": 18}
+{"metric": "Halstead", "name": "SECRET_1", ..., "N": 339, ...}
+# число блоков линейного представления, выведенных FlattenDumpBlocks
+$ grep -c '^BLOCK [0-9]* {' tigress.log
+12
+# строка samples_pilot/results.tsv (origin run cell recipe tigress_rc compile_rc
+#   equivalence mismatches obf_timeouts m_blocks n_new)
+s07_seed9_b1  full  O2/b1  F_sb  0  0  pass  0  0  12  0

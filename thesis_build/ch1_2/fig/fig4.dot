@@ -1,0 +1,17 @@
+digraph G {
+  graph [rankdir=TB, nodesep=0.35, ranksep=0.55, dpi=300, pad=0.2, newrank=true, bgcolor=white];
+  node  [shape=box, style="rounded,filled", fontname="DejaVu Sans", fontsize=13, margin="0.2,0.12", penwidth=1.6];
+  edge  [penwidth=1.4, arrowsize=0.8];
+  top [label=<<B>Автоматизированный анализ защищённого ПО</B>>, fillcolor="#eef1f5", color="#1f2a37", width=5.5];
+  f [label=<<B>Формальные методы</B><BR/><BR/>символьное выполнение +<BR/>dynamic taint analysis>, fillcolor="#dfe7f1", color="#4f74a8", width=3.2];
+  d [label=<<B>Дифференциальные методы</B><BR/><BR/>сравнение поведения<BR/>в нескольких средах>, fillcolor="#f4e5d8", color="#b5835a", width=3.2];
+  m [label=<<B>ML-методы</B><BR/><BR/>классификаторы на<BR/>поведенческих данных>, fillcolor="#e2ecdf", color="#6a8f62", width=3.2];
+  ls [label=<<B>Статическая обфускация: результаты оценки зависят от набора<BR/>образцов; уровни сложности задаются параметрами или классом<BR/>обфускации без модели роста метрик кода</B>>, fillcolor="#f9e8e4", color="#b85c4f", fontcolor="#7a2e22", fontsize=12, width=4.4];
+  la [label=<<B>Anti-VM: модели, обученные на данных единственной<BR/>среды исполнения, демонстрируют существенное<BR/>снижение качества вне условий обучения</B>>, fillcolor="#f9e8e4", color="#b85c4f", fontcolor="#7a2e22", fontsize=12, width=4.4];
+  top -> f; top -> d; top -> m;
+  {rank=same; f; d; m;}
+  {rank=same; ls; la;}
+  f -> ls [color="#4f74a8"];
+  d -> la [color="#b5835a"];
+  m -> la [color="#6a8f62"];
+}

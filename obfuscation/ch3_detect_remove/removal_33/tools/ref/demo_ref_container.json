@@ -1,0 +1,1682 @@
+{
+"s02_seed7_b1__AO-EA": {
+"ao_pruned": 2,
+"deadline_hit": 0,
+"ea_replaced": 9,
+"ea_trees": 9,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.1348,
+"scenario": "AO-EA"
+},
+"s02_seed7_b1__AO-F": {
+"ao2_pruned": 2,
+"ao_pruned": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO-F"
+},
+"s02_seed7_b1__AO-F-EA": {
+"ao2_pruned": 2,
+"ao_pruned": 0,
+"deadline_hit": 0,
+"ea_replaced": 9,
+"ea_trees": 9,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.1348,
+"scenario": "AO-F-EA"
+},
+"s02_seed7_b1__AO-F_k1": {
+"ao2_pruned": 1,
+"ao_pruned": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO-F_k1"
+},
+"s02_seed7_b1__AO-F_k4": {
+"ao2_pruned": 4,
+"ao_pruned": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO-F_k4"
+},
+"s02_seed7_b1__AO-F_k8": {
+"ao2_pruned": 8,
+"ao_pruned": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO-F_k8"
+},
+"s02_seed7_b1__AO-SP": {
+"ao_pruned": 2,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO-SP"
+},
+"s02_seed7_b1__AO_k1": {
+"ao_pruned": 1,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO_k1"
+},
+"s02_seed7_b1__AO_k2": {
+"ao_pruned": 2,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO_k2"
+},
+"s02_seed7_b1__AO_k4": {
+"ao_pruned": 4,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO_k4"
+},
+"s02_seed7_b1__AO_k8": {
+"ao_pruned": 8,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO_k8"
+},
+"s02_seed7_b1__EA-AO": {
+"ao_pruned": 2,
+"deadline_hit": 0,
+"ea_replaced": 9,
+"ea_trees": 9,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.1348,
+"scenario": "EA-AO"
+},
+"s02_seed7_b1__EA-AO-F": {
+"ao2_pruned": 2,
+"ao_pruned": 0,
+"deadline_hit": 0,
+"ea_replaced": 9,
+"ea_trees": 9,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.1348,
+"scenario": "EA-AO-F"
+},
+"s02_seed7_b1__EA-F": {
+"deadline_hit": 0,
+"ea_replaced": 9,
+"ea_trees": 9,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.382,
+"scenario": "EA-F"
+},
+"s02_seed7_b1__EA-SP": {
+"deadline_hit": 0,
+"ea_replaced": 9,
+"ea_trees": 9,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.382,
+"scenario": "EA-SP"
+},
+"s02_seed7_b1__EA_R1": {
+"deadline_hit": 0,
+"ea_replaced": 9,
+"ea_trees": 9,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0337,
+"scenario": "EA_R1"
+},
+"s02_seed7_b1__EA_R2": {
+"deadline_hit": 0,
+"ea_replaced": 9,
+"ea_trees": 9,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.382,
+"scenario": "EA_R2"
+},
+"s02_seed7_b1__EA_R3": {
+"deadline_hit": 0,
+"ea_replaced": 9,
+"ea_trees": 9,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 2.5506,
+"scenario": "EA_R3"
+},
+"s02_seed7_b1__EA_R4": {
+"deadline_hit": 1,
+"ea_replaced": 6,
+"ea_trees": 9,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 9.4719,
+"scenario": "EA_R4"
+},
+"s02_seed7_b1__F-AO": {
+"ao2_pruned": 0,
+"ao_pruned": 2,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F-AO"
+},
+"s02_seed7_b1__F-AO_k1": {
+"ao2_pruned": 0,
+"ao_pruned": 1,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F-AO_k1"
+},
+"s02_seed7_b1__F-AO_k4": {
+"ao2_pruned": 0,
+"ao_pruned": 4,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F-AO_k4"
+},
+"s02_seed7_b1__F-AO_k8": {
+"ao2_pruned": 0,
+"ao_pruned": 8,
+"m1": true,
+"m2": true,
+"m3": 1.0225,
+"scenario": "F-AO_k8"
+},
+"s02_seed7_b1__F-EA": {
+"deadline_hit": 0,
+"ea_replaced": 8,
+"ea_trees": 9,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.7191,
+"scenario": "F-EA"
+},
+"s02_seed7_b1__F-SP": {
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F-SP"
+},
+"s02_seed7_b1__F_gb": {
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F_gb"
+},
+"s02_seed7_b1__F_sb": {
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F_sb"
+},
+"s02_seed7_b1__F_sbS": {
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F_sbS"
+},
+"s02_seed7_b1__F_sc": {
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F_sc"
+},
+"s02_seed7_b1__SP": {
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "SP"
+},
+"s02_seed7_b1__SP-AO": {
+"ao_pruned": 2,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "SP-AO"
+},
+"s02_seed7_b1__SP-EA": {
+"deadline_hit": 0,
+"ea_replaced": 0,
+"ea_trees": 2,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "SP-EA"
+},
+"s02_seed7_b1__SP-F": {
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "SP-F"
+},
+"s02_seed7_b1__SP-Fall": {
+"m1": true,
+"m2": false,
+"m3": 1.1798,
+"scenario": "SP-Fall"
+},
+"s10_seed6_b1__AO-EA": {
+"ao_pruned": 2,
+"deadline_hit": 0,
+"ea_replaced": 6,
+"ea_trees": 6,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0556,
+"scenario": "AO-EA"
+},
+"s10_seed6_b1__AO-F": {
+"ao2_pruned": 2,
+"ao_pruned": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO-F"
+},
+"s10_seed6_b1__AO-F-EA": {
+"ao2_pruned": 2,
+"ao_pruned": 0,
+"deadline_hit": 0,
+"ea_replaced": 5,
+"ea_trees": 6,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO-F-EA"
+},
+"s10_seed6_b1__AO-F_k1": {
+"ao2_pruned": 1,
+"ao_pruned": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO-F_k1"
+},
+"s10_seed6_b1__AO-F_k4": {
+"ao2_pruned": 4,
+"ao_pruned": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO-F_k4"
+},
+"s10_seed6_b1__AO-F_k8": {
+"ao2_pruned": 8,
+"ao_pruned": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO-F_k8"
+},
+"s10_seed6_b1__AO-SP": {
+"ao_pruned": 2,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO-SP"
+},
+"s10_seed6_b1__AO_k1": {
+"ao_pruned": 1,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO_k1"
+},
+"s10_seed6_b1__AO_k2": {
+"ao_pruned": 2,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO_k2"
+},
+"s10_seed6_b1__AO_k4": {
+"ao_pruned": 4,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO_k4"
+},
+"s10_seed6_b1__AO_k8": {
+"ao_pruned": 8,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO_k8"
+},
+"s10_seed6_b1__EA-AO": {
+"ao_pruned": 2,
+"deadline_hit": 0,
+"ea_replaced": 6,
+"ea_trees": 6,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "EA-AO"
+},
+"s10_seed6_b1__EA-AO-F": {
+"ao2_pruned": 2,
+"ao_pruned": 0,
+"deadline_hit": 0,
+"ea_replaced": 6,
+"ea_trees": 6,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "EA-AO-F"
+},
+"s10_seed6_b1__EA-F": {
+"deadline_hit": 0,
+"ea_replaced": 6,
+"ea_trees": 6,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0833,
+"scenario": "EA-F"
+},
+"s10_seed6_b1__EA-SP": {
+"deadline_hit": 0,
+"ea_replaced": 6,
+"ea_trees": 6,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0833,
+"scenario": "EA-SP"
+},
+"s10_seed6_b1__EA_R1": {
+"deadline_hit": 0,
+"ea_replaced": 4,
+"ea_trees": 6,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "EA_R1"
+},
+"s10_seed6_b1__EA_R2": {
+"deadline_hit": 0,
+"ea_replaced": 6,
+"ea_trees": 6,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0833,
+"scenario": "EA_R2"
+},
+"s10_seed6_b1__EA_R3": {
+"deadline_hit": 1,
+"ea_replaced": 6,
+"ea_trees": 6,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 6.8611,
+"scenario": "EA_R3"
+},
+"s10_seed6_b1__EA_R4": {
+"deadline_hit": 0,
+"ea_replaced": 5,
+"ea_trees": 6,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 8.25,
+"scenario": "EA_R4"
+},
+"s10_seed6_b1__F-AO": {
+"ao2_pruned": 0,
+"ao_pruned": 2,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F-AO"
+},
+"s10_seed6_b1__F-AO_k1": {
+"ao2_pruned": 0,
+"ao_pruned": 1,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F-AO_k1"
+},
+"s10_seed6_b1__F-AO_k4": {
+"ao2_pruned": 0,
+"ao_pruned": 4,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F-AO_k4"
+},
+"s10_seed6_b1__F-AO_k8": {
+"ao2_pruned": 0,
+"ao_pruned": 8,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F-AO_k8"
+},
+"s10_seed6_b1__F-EA": {
+"deadline_hit": 0,
+"ea_replaced": 5,
+"ea_trees": 6,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0833,
+"scenario": "F-EA"
+},
+"s10_seed6_b1__F-SP": {
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F-SP"
+},
+"s10_seed6_b1__F_gb": {
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F_gb"
+},
+"s10_seed6_b1__F_sb": {
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F_sb"
+},
+"s10_seed6_b1__F_sbS": {
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F_sbS"
+},
+"s10_seed6_b1__F_sc": {
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F_sc"
+},
+"s10_seed6_b1__SP": {
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "SP"
+},
+"s10_seed6_b1__SP-AO": {
+"ao_pruned": 2,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "SP-AO"
+},
+"s10_seed6_b1__SP-EA": {
+"deadline_hit": 0,
+"ea_replaced": 0,
+"ea_trees": 1,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "SP-EA"
+},
+"s10_seed6_b1__SP-F": {
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "SP-F"
+},
+"s10_seed6_b1__SP-Fall": {
+"m1": true,
+"m2": false,
+"m3": 1.5278,
+"scenario": "SP-Fall"
+},
+"s15_seed6_b1__AO-EA": {
+"ao_pruned": 2,
+"deadline_hit": 0,
+"ea_replaced": 7,
+"ea_trees": 9,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.4946,
+"scenario": "AO-EA"
+},
+"s15_seed6_b1__AO-F": {
+"ao2_pruned": 2,
+"ao_pruned": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO-F"
+},
+"s15_seed6_b1__AO-F-EA": {
+"ao2_pruned": 2,
+"ao_pruned": 0,
+"deadline_hit": 0,
+"ea_replaced": 9,
+"ea_trees": 9,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.1075,
+"scenario": "AO-F-EA"
+},
+"s15_seed6_b1__AO-F_k1": {
+"ao2_pruned": 1,
+"ao_pruned": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO-F_k1"
+},
+"s15_seed6_b1__AO-F_k4": {
+"ao2_pruned": 4,
+"ao_pruned": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO-F_k4"
+},
+"s15_seed6_b1__AO-F_k8": {
+"ao2_pruned": 8,
+"ao_pruned": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO-F_k8"
+},
+"s15_seed6_b1__AO-SP": {
+"ao_pruned": 2,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO-SP"
+},
+"s15_seed6_b1__AO_k1": {
+"ao_pruned": 1,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO_k1"
+},
+"s15_seed6_b1__AO_k2": {
+"ao_pruned": 2,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO_k2"
+},
+"s15_seed6_b1__AO_k4": {
+"ao_pruned": 4,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO_k4"
+},
+"s15_seed6_b1__AO_k8": {
+"ao_pruned": 8,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO_k8"
+},
+"s15_seed6_b1__EA-AO": {
+"ao_pruned": 2,
+"deadline_hit": 0,
+"ea_replaced": 9,
+"ea_trees": 9,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.086,
+"scenario": "EA-AO"
+},
+"s15_seed6_b1__EA-AO-F": {
+"ao2_pruned": 2,
+"ao_pruned": 0,
+"deadline_hit": 0,
+"ea_replaced": 9,
+"ea_trees": 9,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.086,
+"scenario": "EA-AO-F"
+},
+"s15_seed6_b1__EA-F": {
+"deadline_hit": 0,
+"ea_replaced": 9,
+"ea_trees": 9,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.2903,
+"scenario": "EA-F"
+},
+"s15_seed6_b1__EA-SP": {
+"deadline_hit": 0,
+"ea_replaced": 9,
+"ea_trees": 9,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.4624,
+"scenario": "EA-SP"
+},
+"s15_seed6_b1__EA_R1": {
+"deadline_hit": 0,
+"ea_replaced": 8,
+"ea_trees": 9,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "EA_R1"
+},
+"s15_seed6_b1__EA_R2": {
+"deadline_hit": 0,
+"ea_replaced": 9,
+"ea_trees": 9,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.2903,
+"scenario": "EA_R2"
+},
+"s15_seed6_b1__EA_R3": {
+"deadline_hit": 0,
+"ea_replaced": 8,
+"ea_trees": 9,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 7.172,
+"scenario": "EA_R3"
+},
+"s15_seed6_b1__EA_R4": {
+"deadline_hit": 0,
+"ea_replaced": 8,
+"ea_trees": 9,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 2.4301,
+"scenario": "EA_R4"
+},
+"s15_seed6_b1__F-AO": {
+"ao2_pruned": 0,
+"ao_pruned": 2,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F-AO"
+},
+"s15_seed6_b1__F-AO_k1": {
+"ao2_pruned": 0,
+"ao_pruned": 1,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F-AO_k1"
+},
+"s15_seed6_b1__F-AO_k4": {
+"ao2_pruned": 0,
+"ao_pruned": 4,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F-AO_k4"
+},
+"s15_seed6_b1__F-AO_k8": {
+"ao2_pruned": 0,
+"ao_pruned": 8,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F-AO_k8"
+},
+"s15_seed6_b1__F-EA": {
+"deadline_hit": 0,
+"ea_replaced": 9,
+"ea_trees": 9,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.5161,
+"scenario": "F-EA"
+},
+"s15_seed6_b1__F-SP": {
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F-SP"
+},
+"s15_seed6_b1__F_gb": {
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F_gb"
+},
+"s15_seed6_b1__F_sb": {
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F_sb"
+},
+"s15_seed6_b1__F_sbS": {
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F_sbS"
+},
+"s15_seed6_b1__F_sc": {
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F_sc"
+},
+"s15_seed6_b1__SP": {
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "SP"
+},
+"s15_seed6_b1__SP-AO": {
+"ao_pruned": 2,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "SP-AO"
+},
+"s15_seed6_b1__SP-EA": {
+"deadline_hit": 0,
+"ea_replaced": 0,
+"ea_trees": 0,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "SP-EA"
+},
+"s15_seed6_b1__SP-F": {
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "SP-F"
+},
+"s15_seed6_b1__SP-Fall": {
+"m1": true,
+"m2": false,
+"m3": 1.2366,
+"scenario": "SP-Fall"
+},
+"s16_seed6_b1__AO-EA": {
+"ao_pruned": 2,
+"deadline_hit": 0,
+"ea_replaced": 9,
+"ea_trees": 10,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.6164,
+"scenario": "AO-EA"
+},
+"s16_seed6_b1__AO-F": {
+"ao2_pruned": 2,
+"ao_pruned": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO-F"
+},
+"s16_seed6_b1__AO-F-EA": {
+"ao2_pruned": 2,
+"ao_pruned": 0,
+"deadline_hit": 0,
+"ea_replaced": 10,
+"ea_trees": 10,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.1781,
+"scenario": "AO-F-EA"
+},
+"s16_seed6_b1__AO-F_k1": {
+"ao2_pruned": 1,
+"ao_pruned": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO-F_k1"
+},
+"s16_seed6_b1__AO-F_k4": {
+"ao2_pruned": 4,
+"ao_pruned": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO-F_k4"
+},
+"s16_seed6_b1__AO-F_k8": {
+"ao2_pruned": 8,
+"ao_pruned": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO-F_k8"
+},
+"s16_seed6_b1__AO-SP": {
+"ao_pruned": 2,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO-SP"
+},
+"s16_seed6_b1__AO_k1": {
+"ao_pruned": 1,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO_k1"
+},
+"s16_seed6_b1__AO_k2": {
+"ao_pruned": 2,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO_k2"
+},
+"s16_seed6_b1__AO_k4": {
+"ao_pruned": 4,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO_k4"
+},
+"s16_seed6_b1__AO_k8": {
+"ao_pruned": 8,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO_k8"
+},
+"s16_seed6_b1__EA-AO": {
+"ao_pruned": 2,
+"deadline_hit": 0,
+"ea_replaced": 8,
+"ea_trees": 9,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 0.9589,
+"scenario": "EA-AO"
+},
+"s16_seed6_b1__EA-AO-F": {
+"ao2_pruned": 2,
+"ao_pruned": 0,
+"deadline_hit": 0,
+"ea_replaced": 8,
+"ea_trees": 9,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 0.9589,
+"scenario": "EA-AO-F"
+},
+"s16_seed6_b1__EA-F": {
+"deadline_hit": 0,
+"ea_replaced": 8,
+"ea_trees": 9,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.1918,
+"scenario": "EA-F"
+},
+"s16_seed6_b1__EA-SP": {
+"deadline_hit": 0,
+"ea_replaced": 8,
+"ea_trees": 9,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.1918,
+"scenario": "EA-SP"
+},
+"s16_seed6_b1__EA_R1": {
+"deadline_hit": 0,
+"ea_replaced": 8,
+"ea_trees": 9,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 0.9863,
+"scenario": "EA_R1"
+},
+"s16_seed6_b1__EA_R2": {
+"deadline_hit": 0,
+"ea_replaced": 8,
+"ea_trees": 9,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.1918,
+"scenario": "EA_R2"
+},
+"s16_seed6_b1__EA_R3": {
+"deadline_hit": 0,
+"ea_replaced": 9,
+"ea_trees": 10,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.4384,
+"scenario": "EA_R3"
+},
+"s16_seed6_b1__EA_R4": {
+"deadline_hit": 1,
+"ea_replaced": 8,
+"ea_trees": 10,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 9.5479,
+"scenario": "EA_R4"
+},
+"s16_seed6_b1__F-AO": {
+"ao2_pruned": 0,
+"ao_pruned": 2,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F-AO"
+},
+"s16_seed6_b1__F-AO_k1": {
+"ao2_pruned": 0,
+"ao_pruned": 1,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F-AO_k1"
+},
+"s16_seed6_b1__F-AO_k4": {
+"ao2_pruned": 0,
+"ao_pruned": 4,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F-AO_k4"
+},
+"s16_seed6_b1__F-AO_k8": {
+"ao2_pruned": 0,
+"ao_pruned": 8,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F-AO_k8"
+},
+"s16_seed6_b1__F-EA": {
+"deadline_hit": 0,
+"ea_replaced": 10,
+"ea_trees": 10,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0822,
+"scenario": "F-EA"
+},
+"s16_seed6_b1__F-SP": {
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F-SP"
+},
+"s16_seed6_b1__F_gb": {
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F_gb"
+},
+"s16_seed6_b1__F_sb": {
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F_sb"
+},
+"s16_seed6_b1__F_sbS": {
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F_sbS"
+},
+"s16_seed6_b1__F_sc": {
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F_sc"
+},
+"s16_seed6_b1__SP": {
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "SP"
+},
+"s16_seed6_b1__SP-AO": {
+"ao_pruned": 2,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "SP-AO"
+},
+"s16_seed6_b1__SP-EA": {
+"deadline_hit": 0,
+"ea_replaced": 0,
+"ea_trees": 1,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "SP-EA"
+},
+"s16_seed6_b1__SP-F": {
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "SP-F"
+},
+"s16_seed6_b1__SP-Fall": {
+"m1": true,
+"m2": false,
+"m3": 1.3288,
+"scenario": "SP-Fall"
+},
+"x1_seed8_b1__AO-EA": {
+"ao_pruned": 2,
+"deadline_hit": 0,
+"ea_replaced": 9,
+"ea_trees": 11,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0784,
+"scenario": "AO-EA"
+},
+"x1_seed8_b1__AO-F": {
+"ao2_pruned": 2,
+"ao_pruned": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO-F"
+},
+"x1_seed8_b1__AO-F-EA": {
+"ao2_pruned": 2,
+"ao_pruned": 0,
+"deadline_hit": 0,
+"ea_replaced": 10,
+"ea_trees": 11,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.4804,
+"scenario": "AO-F-EA"
+},
+"x1_seed8_b1__AO-F_k1": {
+"ao2_pruned": 1,
+"ao_pruned": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO-F_k1"
+},
+"x1_seed8_b1__AO-F_k4": {
+"ao2_pruned": 4,
+"ao_pruned": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO-F_k4"
+},
+"x1_seed8_b1__AO-F_k8": {
+"ao2_pruned": 8,
+"ao_pruned": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO-F_k8"
+},
+"x1_seed8_b1__AO-SP": {
+"ao_pruned": 2,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO-SP"
+},
+"x1_seed8_b1__AO_k1": {
+"ao_pruned": 1,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO_k1"
+},
+"x1_seed8_b1__AO_k2": {
+"ao_pruned": 2,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO_k2"
+},
+"x1_seed8_b1__AO_k4": {
+"ao_pruned": 4,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO_k4"
+},
+"x1_seed8_b1__AO_k8": {
+"ao_pruned": 8,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "AO_k8"
+},
+"x1_seed8_b1__EA-AO": {
+"ao_pruned": 2,
+"deadline_hit": 0,
+"ea_replaced": 9,
+"ea_trees": 11,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.3137,
+"scenario": "EA-AO"
+},
+"x1_seed8_b1__EA-AO-F": {
+"ao2_pruned": 2,
+"ao_pruned": 0,
+"deadline_hit": 0,
+"ea_replaced": 9,
+"ea_trees": 11,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.3137,
+"scenario": "EA-AO-F"
+},
+"x1_seed8_b1__EA-F": {
+"deadline_hit": 0,
+"ea_replaced": 8,
+"ea_trees": 11,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.2549,
+"scenario": "EA-F"
+},
+"x1_seed8_b1__EA-SP": {
+"deadline_hit": 0,
+"ea_replaced": 8,
+"ea_trees": 11,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.2549,
+"scenario": "EA-SP"
+},
+"x1_seed8_b1__EA_R1": {
+"deadline_hit": 0,
+"ea_replaced": 7,
+"ea_trees": 9,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0784,
+"scenario": "EA_R1"
+},
+"x1_seed8_b1__EA_R2": {
+"deadline_hit": 0,
+"ea_replaced": 8,
+"ea_trees": 11,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.2549,
+"scenario": "EA_R2"
+},
+"x1_seed8_b1__EA_R3": {
+"deadline_hit": 0,
+"ea_replaced": 9,
+"ea_trees": 11,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 2.1765,
+"scenario": "EA_R3"
+},
+"x1_seed8_b1__EA_R4": {
+"deadline_hit": 1,
+"ea_replaced": 7,
+"ea_trees": 11,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 21.1667,
+"scenario": "EA_R4"
+},
+"x1_seed8_b1__F-AO": {
+"ao2_pruned": 0,
+"ao_pruned": 2,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F-AO"
+},
+"x1_seed8_b1__F-AO_k1": {
+"ao2_pruned": 0,
+"ao_pruned": 1,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F-AO_k1"
+},
+"x1_seed8_b1__F-AO_k4": {
+"ao2_pruned": 0,
+"ao_pruned": 4,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F-AO_k4"
+},
+"x1_seed8_b1__F-AO_k8": {
+"ao2_pruned": 0,
+"ao_pruned": 8,
+"m1": true,
+"m2": false,
+"m3": 1.0784,
+"scenario": "F-AO_k8"
+},
+"x1_seed8_b1__F-EA": {
+"deadline_hit": 0,
+"ea_replaced": 10,
+"ea_trees": 11,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.4902,
+"scenario": "F-EA"
+},
+"x1_seed8_b1__F-SP": {
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F-SP"
+},
+"x1_seed8_b1__F_gb": {
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F_gb"
+},
+"x1_seed8_b1__F_sb": {
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F_sb"
+},
+"x1_seed8_b1__F_sbS": {
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F_sbS"
+},
+"x1_seed8_b1__F_sc": {
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "F_sc"
+},
+"x1_seed8_b1__SP": {
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "SP"
+},
+"x1_seed8_b1__SP-AO": {
+"ao_pruned": 2,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "SP-AO"
+},
+"x1_seed8_b1__SP-EA": {
+"deadline_hit": 0,
+"ea_replaced": 0,
+"ea_trees": 1,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "SP-EA"
+},
+"x1_seed8_b1__SP-F": {
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "SP-F"
+},
+"x1_seed8_b1__SP-Fall": {
+"m1": true,
+"m2": false,
+"m3": 1.2255,
+"scenario": "SP-Fall"
+},
+"x4_seed6_b3__AO-EA": {
+"ao_pruned": 2,
+"deadline_hit": 0,
+"ea_replaced": 17,
+"ea_trees": 24,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.944,
+"scenario": "AO-EA"
+},
+"x4_seed6_b3__AO-F": {
+"ao2_pruned": 2,
+"ao_pruned": 0,
+"m1": true,
+"m2": true,
+"m3": 0.9957,
+"scenario": "AO-F"
+},
+"x4_seed6_b3__AO-F-EA": {
+"ao2_pruned": 2,
+"ao_pruned": 0,
+"deadline_hit": 0,
+"ea_replaced": 17,
+"ea_trees": 24,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.8879,
+"scenario": "AO-F-EA"
+},
+"x4_seed6_b3__AO-F_k1": {
+"ao2_pruned": 1,
+"ao_pruned": 0,
+"m1": true,
+"m2": true,
+"m3": 0.9957,
+"scenario": "AO-F_k1"
+},
+"x4_seed6_b3__AO-F_k4": {
+"ao2_pruned": 4,
+"ao_pruned": 0,
+"m1": true,
+"m2": true,
+"m3": 0.9957,
+"scenario": "AO-F_k4"
+},
+"x4_seed6_b3__AO-F_k8": {
+"ao2_pruned": 7,
+"ao_pruned": 0,
+"m1": true,
+"m2": false,
+"m3": 4.0647,
+"scenario": "AO-F_k8"
+},
+"x4_seed6_b3__AO-SP": {
+"ao_pruned": 2,
+"m1": true,
+"m2": true,
+"m3": 0.9957,
+"scenario": "AO-SP"
+},
+"x4_seed6_b3__AO_k1": {
+"ao_pruned": 1,
+"m1": true,
+"m2": true,
+"m3": 0.9957,
+"scenario": "AO_k1"
+},
+"x4_seed6_b3__AO_k2": {
+"ao_pruned": 2,
+"m1": true,
+"m2": true,
+"m3": 0.9957,
+"scenario": "AO_k2"
+},
+"x4_seed6_b3__AO_k4": {
+"ao_pruned": 4,
+"m1": true,
+"m2": true,
+"m3": 0.9957,
+"scenario": "AO_k4"
+},
+"x4_seed6_b3__AO_k8": {
+"ao_pruned": 7,
+"m1": true,
+"m2": false,
+"m3": 4.0647,
+"scenario": "AO_k8"
+},
+"x4_seed6_b3__EA-AO": {
+"ao_pruned": 2,
+"deadline_hit": 0,
+"ea_replaced": 17,
+"ea_trees": 24,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 2.1078,
+"scenario": "EA-AO"
+},
+"x4_seed6_b3__EA-AO-F": {
+"ao2_pruned": 2,
+"ao_pruned": 0,
+"deadline_hit": 0,
+"ea_replaced": 17,
+"ea_trees": 24,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 2.1078,
+"scenario": "EA-AO-F"
+},
+"x4_seed6_b3__EA-F": {
+"deadline_hit": 0,
+"ea_replaced": 15,
+"ea_trees": 25,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.9224,
+"scenario": "EA-F"
+},
+"x4_seed6_b3__EA-SP": {
+"deadline_hit": 0,
+"ea_replaced": 15,
+"ea_trees": 25,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.9569,
+"scenario": "EA-SP"
+},
+"x4_seed6_b3__EA_R1": {
+"deadline_hit": 0,
+"ea_replaced": 17,
+"ea_trees": 22,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0129,
+"scenario": "EA_R1"
+},
+"x4_seed6_b3__EA_R2": {
+"deadline_hit": 0,
+"ea_replaced": 14,
+"ea_trees": 25,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 2.0388,
+"scenario": "EA_R2"
+},
+"x4_seed6_b3__EA_R3": {
+"deadline_hit": 0,
+"ea_replaced": 17,
+"ea_trees": 25,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 2.2802,
+"scenario": "EA_R3"
+},
+"x4_seed6_b3__EA_R4": {
+"deadline_hit": 1,
+"ea_replaced": 6,
+"ea_trees": 25,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 15.1121,
+"scenario": "EA_R4"
+},
+"x4_seed6_b3__F-AO": {
+"ao2_pruned": 0,
+"ao_pruned": 2,
+"m1": true,
+"m2": true,
+"m3": 0.9957,
+"scenario": "F-AO"
+},
+"x4_seed6_b3__F-AO_k1": {
+"ao2_pruned": 0,
+"ao_pruned": 1,
+"m1": true,
+"m2": true,
+"m3": 0.9957,
+"scenario": "F-AO_k1"
+},
+"x4_seed6_b3__F-AO_k4": {
+"ao2_pruned": 0,
+"ao_pruned": 4,
+"m1": true,
+"m2": true,
+"m3": 0.9957,
+"scenario": "F-AO_k4"
+},
+"x4_seed6_b3__F-AO_k8": {
+"ao2_pruned": 0,
+"ao_pruned": 7,
+"m1": true,
+"m2": false,
+"m3": 3.4871,
+"scenario": "F-AO_k8"
+},
+"x4_seed6_b3__F-EA": {
+"deadline_hit": 0,
+"ea_replaced": 19,
+"ea_trees": 25,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.3147,
+"scenario": "F-EA"
+},
+"x4_seed6_b3__F-SP": {
+"m1": true,
+"m2": true,
+"m3": 0.9957,
+"scenario": "F-SP"
+},
+"x4_seed6_b3__F_gb": {
+"m1": true,
+"m2": true,
+"m3": 0.9957,
+"scenario": "F_gb"
+},
+"x4_seed6_b3__F_sb": {
+"m1": true,
+"m2": true,
+"m3": 0.9957,
+"scenario": "F_sb"
+},
+"x4_seed6_b3__F_sbS": {
+"m1": true,
+"m2": true,
+"m3": 0.9957,
+"scenario": "F_sbS"
+},
+"x4_seed6_b3__F_sc": {
+"m1": true,
+"m2": true,
+"m3": 0.9957,
+"scenario": "F_sc"
+},
+"x4_seed6_b3__SP": {
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "SP"
+},
+"x4_seed6_b3__SP-AO": {
+"ao_pruned": 2,
+"m1": true,
+"m2": true,
+"m3": 0.9957,
+"scenario": "SP-AO"
+},
+"x4_seed6_b3__SP-EA": {
+"deadline_hit": 0,
+"ea_replaced": 0,
+"ea_trees": 0,
+"gamba_timeout": 0,
+"m1": true,
+"m2": true,
+"m3": 1.0,
+"scenario": "SP-EA"
+},
+"x4_seed6_b3__SP-F": {
+"m1": true,
+"m2": true,
+"m3": 0.9957,
+"scenario": "SP-F"
+},
+"x4_seed6_b3__SP-Fall": {
+"m1": true,
+"m2": false,
+"m3": 1.2112,
+"scenario": "SP-Fall"
+}
+}
