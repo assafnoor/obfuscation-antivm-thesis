@@ -54,3 +54,12 @@ monitor.state.json
 state/
 backups/
 *.staging/
+
+
+# Log anomaly experiment outputs
+data/log_anomaly/generated/
+data/log_anomaly/real_baseline.csv
+data/log_anomaly/scored_windows.csv
+data/log_anomaly/training_report.json
+data/log_anomaly/benchmark.json
+models/artifacts/log_anomaly/*.tmp
