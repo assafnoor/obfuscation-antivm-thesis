@@ -25,9 +25,8 @@ def write_csv(path,rows,columns):
         w=csv.DictWriter(f,fieldnames=columns); w.writeheader(); w.writerows(rows)
 def verify_log(path,skip=False):
     if skip:return
-    from security.audit import verify_chain
-    try: result=verify_chain(path,keys=None)
-    except TypeError: result=verify_chain(path,key=TEST_KEY)
+    from security.audit import verify_chain,keys_from_env
+    result=verify_chain(path,keys=keys_from_env())
     if not result.ok: raise ValueError("audit log integrity check failed: "+str(getattr(result,"message","invalid chain")))
 def metrics(y,pred,scores):
     cm=confusion_matrix(y,pred,labels=[0,1])
