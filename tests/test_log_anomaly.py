@@ -1,0 +1,39 @@
+import csv,json
+from pathlib import Path
+import numpy as np
+import pytest
+from log_anomaly.features import FEATURES,extract
+from log_anomaly.synthetic import generate,TEST_KEY
+from log_anomaly.model import fit,PortableIsolationForest
+
+def test_window_aggregation_excludes_identifiers():
+    rows=extract([{"ts":"2026-01-01T10:00:00Z","event":"access_denied","actor":"a","host":"h","outcome":"denied","sev":4},
+                  {"ts":"2026-01-01T10:01:00Z","event":"access_denied","actor":"a","host":"h","outcome":"denied","sev":4}])
+    assert len(rows)==1 and rows[0]["event_count"]==2
+    assert "hash" not in FEATURES and "seq" not in FEATURES and "actor" not in FEATURES
+
+def test_generator_creates_separate_labels_and_valid_hmac_chain(tmp_path):
+    result=generate(tmp_path,normal=90,anomalies=18,seed=8)
+    assert result["label_counts"]=={"0":90,"1":18}
+    records=[json.loads(x) for x in Path(tmp_path,"synthetic_audit.jsonl").read_text().splitlines()]
+    previous="0"*64
+    import hashlib,hmac
+    for i,r in enumerate(records,1):
+        digest=r.pop("hash")
+        assert r["seq"]==i and r["prev"]==previous
+        expected=hmac.new(TEST_KEY,json.dumps(r,sort_keys=True,separators=(",",":"),ensure_ascii=False).encode(),hashlib.sha256).hexdigest()
+        assert digest==expected
+        previous=digest
+
+def test_portable_model_roundtrip(tmp_path):
+    rng=np.random.default_rng(7); x=rng.normal(size=(80,len(FEATURES)))
+    rows=[dict(zip(FEATURES,map(float,row))) for row in x]
+    model=fit(rows,trees=25,seed=3); path=tmp_path/"model.json.gz"; model.save(path)
+    loaded=PortableIsolationForest.load(path)
+    assert np.allclose(model.score(rows[:8]),loaded.score(rows[:8]),atol=1e-10)
+
+def test_schema_drift_rejected(tmp_path):
+    rng=np.random.default_rng(2); rows=[dict(zip(FEATURES,map(float,x))) for x in rng.normal(size=(30,len(FEATURES)))]
+    model=fit(rows,trees=20); p=tmp_path/"m.json"; model.save(p)
+    data=json.loads(p.read_text()); data["feature_names"][0]="bad"; p.write_text(json.dumps(data))
+    with pytest.raises(ValueError): PortableIsolationForest.load(p)
