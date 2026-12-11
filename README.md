@@ -141,6 +141,22 @@ Step-by-step details for every path are in [`docs/GUIDE.md` §7](docs/GUIDE.md).
 > `FeatureExtractor.extract_all`) and fails at import with the current `models/train.py`.
 > Use Path A step by step until it is updated.
 
+
+## Classical ML for audit-log anomaly detection
+
+A separate experimental pipeline for **Классическое машинное обучение для выявления выбросов в журнале логов** is available in [`log_anomaly/`](log_anomaly/) with its [design and run guide](docs/LOG_ANOMALY_ML.md). It extracts behavioural windows from the JSONL audit log and trains an Isolation Forest baseline; the benchmark also compares LOF and One-Class SVM. This complements, and does not replace, the existing integrity verification and rule-based audit monitor.
+
+Quick start:
+
+```bash
+python -m log_anomaly.cli generate --output-dir data/log_anomaly/generated
+python -m log_anomaly.cli train --dataset data/log_anomaly/generated/synthetic_windows.csv
+python -m log_anomaly.cli benchmark --dataset data/log_anomaly/generated/synthetic_windows.csv
+pytest tests/test_log_anomaly.py -q
+```
+
+Synthetic metrics are pipeline checks only; real evaluation requires reviewed audit logs and chronological holdout periods.
+
 ## Security
 
 The security labs (ЛР 1–3: threat model, security architecture, access-control matrix and
