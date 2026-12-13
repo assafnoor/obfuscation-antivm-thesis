@@ -14,6 +14,13 @@ NORMAL=[("access_granted","success",{"resource":"samples","action":"read"}),
 ("report_sanitized","success",{"dropped_calls":0}),
 ("model_loaded","success",{"signature_verified":True}),
 ("audit_verified","success",{"records":120})]
+NORMAL_FLOWS=(
+("access_granted","sample_submitted","analysis_completed","report_sanitized","model_loaded","audit_verified"),
+("access_granted","sample_submitted","analysis_completed","audit_verified"),
+("access_granted","analysis_completed","model_loaded","audit_verified"),
+("access_granted","sample_submitted","analysis_completed","report_sanitized","audit_verified"),
+)
+NORMAL_BY_EVENT={event:(outcome,details) for event,outcome,details in NORMAL}
 SCENARIOS=("access_denial_burst","keystore_unlock_burst","off_hours_key_change","model_integrity_incident","cape_availability_incident","critical_event_flood")
 def generate(outdir,normal=300,anomalies=30,seed=42,utc_offset_hours=3):
     if normal<40 or anomalies<6: raise ValueError("need >=40 normal and >=6 anomaly windows")
@@ -27,7 +34,8 @@ def generate(outdir,normal=300,anomalies=30,seed=42,utc_offset_hours=3):
         start=anomaly_base+timedelta(minutes=10*(i-normal)) if bad else BASE+timedelta(minutes=10*i)
         if scenario=="off_hours_key_change": start=start.replace(hour=(23-utc_offset_hours)%24,second=0,microsecond=0)
         if not bad:
-            events=[(e,o,dict(d)) for e,o,d in (rng.choice(NORMAL) for _ in range(rng.randint(3,7)))]
+            flow=rng.choice(NORMAL_FLOWS)
+            events=[(event,NORMAL_BY_EVENT[event][0],dict(NORMAL_BY_EVENT[event][1])) for event in flow]
         elif scenario=="access_denial_burst":
             events=[("access_denied","denied",{"resource":"verdicts","action":"read"}) for _ in range(rng.randint(9,18))]
         elif scenario=="keystore_unlock_burst":
@@ -47,7 +55,9 @@ def generate(outdir,normal=300,anomalies=30,seed=42,utc_offset_hours=3):
             category=event.split("_")[0]
             category={"keystore":"crypto","key":"crypto","model":"model","audit":"audit","cape":"availability","circuit":"availability","environment":"availability","health":"availability","analysis":"analysis","sample":"input","report":"input","access":"access","decryption":"crypto"}.get(category,"unknown")
             sev=2 if "integrity" in event else 4 if outcome in ("denied","failure") else 6
-            records.append({"v":2,"ts":(start+timedelta(seconds=rng.randint(0,235) if not bad else rng.randint(0,25),milliseconds=j)).isoformat(timespec="milliseconds"),
+            seconds=(min(235,int((j+1)*230/(len(events)+1))+rng.randint(0,2))
+                     if not bad else min(235,j*4+rng.randint(0,2)))
+            records.append({"v":2,"ts":(start+timedelta(seconds=seconds,milliseconds=j)).isoformat(timespec="milliseconds"),
             "event":event,"cat":category,"sev":sev,"outcome":outcome,"actor":actor,"role":role,"host":host,"pid":1000,"cid":f"syn-{i:06}","details":details})
         bucket=int(start.timestamp())//300*300; labels[(actor,host,bucket)]=(int(bad),scenario)
     records.sort(key=lambda r:r["ts"]); prev="0"*64; logid=hashlib.sha256(f"{seed}:{normal}:{anomalies}".encode()).hexdigest()[:32]
