@@ -4,6 +4,7 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from log_anomaly.features import extract, FEATURES, META
+from log_anomaly.sequences import extract_sequence_windows, write_sequence_csv
 
 TEST_KEY=b"antivm-log-anomaly-synthetic-only-key-do-not-use-in-production"
 BASE=datetime(2026,1,5,6,0,tzinfo=timezone.utc)
@@ -63,8 +64,16 @@ def generate(outdir,normal=300,anomalies=30,seed=42,utc_offset_hours=3):
     csvpath=out/"synthetic_windows.csv"
     with csvpath.open("w",newline="",encoding="utf-8") as f:
         w=csv.DictWriter(f,fieldnames=[*META,"label","scenario",*FEATURES]); w.writeheader(); w.writerows(rows)
+    sequence_rows, sequence_features = extract_sequence_windows(records, utc_offset_hours=utc_offset_hours)
+    for row in sequence_rows:
+        bucket=int(datetime.fromisoformat(row["window_start"]).timestamp())
+        row["label"],row["scenario"]=labels.get((row["actor"],row["host"],bucket),(0,"unlabelled"))
+    sequence_csv=out/"synthetic_sequences.csv"
+    write_sequence_csv(sequence_csv,sequence_rows,sequence_features,extra_columns=("label","scenario"))
     manifest={"dataset_type":"synthetic_only","seed":seed,"records":len(records),"windows":len(rows),
     "labels":dict(Counter(str(r["label"]) for r in rows)),"scenarios":dict(Counter(r["scenario"] for r in rows)),
+    "sequence_features":len(sequence_features),
     "hmac_key":"public test key in generator; never use in production"}
     (out/"manifest.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
-    return {"records":len(records),"windows":len(rows),"label_counts":manifest["labels"]}
+    return {"records":len(records),"windows":len(rows),"sequence_features":len(sequence_features),
+    "label_counts":manifest["labels"],"sequence_dataset":str(sequence_csv)}
