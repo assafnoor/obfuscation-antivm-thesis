@@ -98,7 +98,7 @@ def fit_pca(rows, feature_names, contamination=0.02, variance_retained=0.95):
         raise ValueError("insufficient PCA training dimensions")
     pca = PCA(n_components=full_components, svd_solver="full").fit(z)
     cumulative = np.cumsum(pca.explained_variance_ratio_)
-    if not np.any(np.isfinite(cumulative)) or cumulative[-1] <= 0:
+    if not np.all(np.isfinite(cumulative)) or cumulative[-1] <= 0:
         component_count = 1
     else:
         component_count = int(np.searchsorted(cumulative, variance_retained) + 1)
