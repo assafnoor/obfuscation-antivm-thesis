@@ -318,7 +318,7 @@ def main():
     benchmark.add_argument("--sequence-dataset", default=None)
     benchmark.add_argument("--report-out", default="data/log_anomaly/benchmark.json")
     benchmark.add_argument("--predictions-out", default="data/log_anomaly/predictions.csv")
-    benchmark.add_argument("--contamination", type=float, default=0.02)
+    benchmark.add_argument("--contamination", type=float, default=0.05)
     benchmark.add_argument("--trees", type=int, default=120)
     benchmark.add_argument("--test-size", type=float, default=0.25)
     benchmark.add_argument("--variance-retained", type=float, default=0.95)
