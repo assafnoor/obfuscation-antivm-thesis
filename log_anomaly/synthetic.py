@@ -20,11 +20,12 @@ def generate(outdir,normal=300,anomalies=30,seed=42,utc_offset_hours=3):
     rng=random.Random(seed); out=Path(outdir); out.mkdir(parents=True,exist_ok=True)
     actors=[(f"analyst_{i:02}","analyst") for i in range(1,13)]+[(f"engineer_{i:02}","ml_engineer") for i in range(1,5)]+[("admin_01","administrator")]
     hosts=("node-01","node-02","node-03"); records=[]; labels={}
+    anomaly_base=BASE+timedelta(minutes=10*normal,days=1)
     slots=[(False,"normal") for _ in range(normal)]+[(True,SCENARIOS[i%len(SCENARIOS)]) for i in range(anomalies)]
     for i,(bad,scenario) in enumerate(slots):
         actor,role=actors[i%len(actors)]; host=hosts[(i//3)%3]
-        start=BASE+timedelta(days=(30+i-normal)//len(actors),minutes=5*((i-normal)%len(actors))) if bad else BASE+timedelta(minutes=10*i)
-        if scenario=="off_hours_key_change": start=start.replace(hour=23,minute=0,second=0,microsecond=0)
+        start=anomaly_base+timedelta(minutes=10*(i-normal)) if bad else BASE+timedelta(minutes=10*i)
+        if scenario=="off_hours_key_change": start=start.replace(hour=(23-utc_offset_hours)%24,second=0,microsecond=0)
         if not bad:
             events=[(e,o,dict(d)) for e,o,d in (rng.choice(NORMAL) for _ in range(rng.randint(3,7)))]
         elif scenario=="access_denial_burst":
