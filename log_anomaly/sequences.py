@@ -6,6 +6,7 @@ import csv
 from log_anomaly.features import parse_ts
 
 META = ("window_start", "actor", "host")
+UNKNOWN_FEATURE = "seq_unknown_count"
 
 def extract_sequence_windows(records, window_minutes=5, min_n=2, max_n=3,
                              max_features=256, vocabulary=None):
@@ -60,16 +61,21 @@ def extract_sequence_windows(records, window_minutes=5, min_n=2, max_n=3,
                 totals.items(), key=lambda item: (-item[1], item[0])
             )[:max_features]
         ]
+        names.append(UNKNOWN_FEATURE)
     else:
         names = list(vocabulary)
-        if len(names) != len(set(names)) or any(not name.startswith("seq_") for name in names):
+        if (len(names) != len(set(names)) or
+                any(not name.startswith("seq_") for name in names) or
+                UNKNOWN_FEATURE not in names):
             raise ValueError("invalid sequence vocabulary")
 
     rows = []
     for doc in docs:
         row = {key: doc[key] for key in META}
         counts = doc["_counts"]
-        row.update({name: int(counts.get(name, 0)) for name in names})
+        known_names = set(names) - {UNKNOWN_FEATURE}
+        row.update({name: int(counts.get(name, 0)) for name in known_names})
+        row[UNKNOWN_FEATURE] = int(sum(value for name, value in counts.items() if name not in known_names))
         rows.append(row)
     return rows, names
 
