@@ -102,7 +102,7 @@ def fit_pca(rows, feature_names, contamination=0.02, variance_retained=0.95):
         component_count = 1
     else:
         component_count = int(np.searchsorted(cumulative, variance_retained) + 1)
-    component_count = min(max(1, component_count), len(names) - 1)
+    component_count = min(max(1, component_count), pca.components_.shape[0], len(names) - 1)
     components = pca.components_[:component_count]
     center = scaler.center_
     scale = scaler.scale_
