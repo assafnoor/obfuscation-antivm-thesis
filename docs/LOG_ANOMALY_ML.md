@@ -56,11 +56,7 @@ This creates:
 Run the unified comparison (all four algorithms use the same test windows):
 
 ```bash
-python -m log_anomaly.cli benchmark 
-  --dataset data/log_anomaly/generated/synthetic_windows.csv 
-  --sequence-dataset data/log_anomaly/generated/synthetic_sequences.csv 
-  --report-out data/log_anomaly/benchmark.json 
-  --predictions-out data/log_anomaly/predictions.csv
+python -m log_anomaly.cli benchmark --dataset data/log_anomaly/generated/synthetic_windows.csv --sequence-dataset data/log_anomaly/generated/synthetic_sequences.csv --report-out data/log_anomaly/benchmark.json --predictions-out data/log_anomaly/predictions.csv
 ```
 
 The JSON report contains Precision, Recall, F1, ROC-AUC, Average Precision,
@@ -72,37 +68,25 @@ the per-window score and anomaly decision from all four methods.
 Prepare behavioural features and sequence frequencies separately:
 
 ```bash
-python -m log_anomaly.cli prepare 
-  --log logs/audit.jsonl 
-  --output data/log_anomaly/real_windows.csv
+python -m log_anomaly.cli prepare --log logs/audit.jsonl --output data/log_anomaly/real_windows.csv
 
-python -m log_anomaly.cli prepare-sequences 
-  --log logs/audit.jsonl 
-  --output data/log_anomaly/real_sequences.csv
+python -m log_anomaly.cli prepare-sequences --log logs/audit.jsonl --output data/log_anomaly/real_sequences.csv
 ```
 
 Train deployable Isolation Forest and PCA models on a reviewed normal baseline:
 
 ```bash
-python -m log_anomaly.cli train 
-  --dataset data/log_anomaly/real_windows.csv
+python -m log_anomaly.cli train --dataset data/log_anomaly/real_windows.csv
 
-python -m log_anomaly.cli train-pca 
-  --dataset data/log_anomaly/real_sequences.csv
+python -m log_anomaly.cli train-pca --dataset data/log_anomaly/real_sequences.csv
 ```
 
 Score subsequent audit logs:
 
 ```bash
-python -m log_anomaly.cli score 
-  --log logs/new_audit.jsonl 
-  --model models/artifacts/log_anomaly/isolation_forest.json.gz 
-  --output data/log_anomaly/isolation_forest_scores.csv
+python -m log_anomaly.cli score --log logs/new_audit.jsonl --model models/artifacts/log_anomaly/isolation_forest.json.gz --output data/log_anomaly/isolation_forest_scores.csv
 
-python -m log_anomaly.cli score-pca 
-  --log logs/new_audit.jsonl 
-  --model models/artifacts/log_anomaly/pca_sequences.json 
-  --output data/log_anomaly/pca_scores.csv
+python -m log_anomaly.cli score-pca --log logs/new_audit.jsonl --model models/artifacts/log_anomaly/pca_sequences.json --output data/log_anomaly/pca_scores.csv
 ```
 
 The SVM and LOF implementations are included in the unified labelled
