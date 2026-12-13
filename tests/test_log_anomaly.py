@@ -78,3 +78,9 @@ def test_sequence_matrix_pca_roundtrip_and_four_method_benchmark(tmp_path):
     }
     assert predictions_path.exists()
     assert report["test_windows"] > 0
+
+
+def test_generator_keeps_long_baseline_and_anomaly_windows_separate(tmp_path):
+    result = generate(tmp_path, normal=180, anomalies=18, seed=21)
+    assert result["windows"] == 198
+    assert result["label_counts"] == {"0": 180, "1": 18}
