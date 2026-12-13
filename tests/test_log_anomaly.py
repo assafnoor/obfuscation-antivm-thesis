@@ -84,3 +84,16 @@ def test_generator_keeps_long_baseline_and_anomaly_windows_separate(tmp_path):
     result = generate(tmp_path, normal=180, anomalies=18, seed=21)
     assert result["windows"] == 198
     assert result["label_counts"] == {"0": 180, "1": 18}
+
+
+def test_unknown_sequence_ngrams_are_counted(tmp_path):
+    from log_anomaly.sequences import extract_sequence_windows
+    records = [
+        {"ts": "2026-01-01T10:00:00Z", "event": "access_granted", "actor": "a", "host": "h"},
+        {"ts": "2026-01-01T10:00:01Z", "event": "brand_new_event", "actor": "a", "host": "h"},
+    ]
+    rows, _ = extract_sequence_windows(
+        records, vocabulary=["seq_2::access_granted=>analysis_completed", "seq_unknown_count"]
+    )
+    assert rows[0]["seq_2::access_granted=>analysis_completed"] == 0
+    assert rows[0]["seq_unknown_count"] == 1
