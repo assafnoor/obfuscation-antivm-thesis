@@ -1,49 +1,124 @@
 # Classic ML anomaly detection for audit logs
 
-This module is an unsupervised behavioural companion to the deterministic
-rules in `security/audit_monitor.py`. It must not replace the audit hash/HMAC
-verification or existing rules.
+This module implements the four methods requested in Laboratory Work 7:
+**One-Class SVM, Isolation Forest, Local Outlier Factor (LOF), and PCA**.
+It complements the deterministic rules in \`security/audit_monitor.py\`;
+it must not replace hash/HMAC chain verification or the existing rules.
 
-## Pipeline
+## Data pipeline
 
-1. Verify the JSONL audit chain.
+1. Verify the JSONL audit chain before processing a real audit log.
 2. Aggregate records into non-overlapping five-minute windows by actor and host.
-3. Extract counts, category/event frequencies, failure/denial rates, severity,
-   event entropy, repeated-event runs, role switches, event timing and off-hour
-   activity.
-4. Fit Isolation Forest only on a reviewed normal baseline.
-5. Score later windows and review the alerts. The model uses a portable JSON
-   tree representation; inference does not deserialize pickle/joblib files.
+3. Build two aligned representations of every window:
+   - **Behavioural feature matrix**: event/category counts and rates, failures,
+     denials, severity, entropy, event timing, repeated-event runs and role switches.
+   - **Sequence-frequency matrix**: counts of consecutive event n-grams
+     (default bigrams and trigrams), e.g.
+     \`access_granted=>analysis_started\`.
+4. Fit detectors using only reviewed normal training windows.
+5. Score a held-out set and compare all four methods using the same split.
 
-Hash-chain fields (`hash`, `prev`, `seq`, `log_id`), process IDs, correlation
-IDs, actor names and host names are excluded from the feature matrix. Actor and
-host are grouping/report metadata only.
+Hash-chain fields (\`hash\`, \`prev\`, \`seq\`, \`log_id\`), process IDs and
+correlation IDs are excluded from behavioural features. Actor and host are
+grouping/report metadata only.
 
-## Run
+## Methods
 
-```bash
+- **Isolation Forest** operates on the behavioural feature matrix. The portable
+  JSON model stores its tree representation and scaler values.
+- **One-Class SVM** learns a boundary around normal behavioural windows.
+- **LOF** (\`novelty=True\`) compares the local density of unseen windows with
+  the density around the normal training observations.
+- **PCA** operates on the sequence-frequency matrix. It scales the count matrix,
+  fits PCA on normal training windows, reconstructs the input from the retained
+  components, and flags large mean-squared reconstruction errors. The PCA model
+  stores its vocabulary, scaler and components in JSON.
+
+The benchmark uses a stratified holdout split for reproducible comparison. It
+does not use anomaly labels to fit any detector: labels are used only to create
+the test metrics. For the PCA vocabulary, sequence columns are constructed
+without using labels. The PCA component count is selected to retain the
+requested variance (95% by default), subject to the available training rank and
+the requirement that dimensionality is actually reduced.
+
+## Run with synthetic data
+
+\`\`\`bash
 python -m log_anomaly.cli generate --output-dir data/log_anomaly/generated
-python -m log_anomaly.cli train --dataset data/log_anomaly/generated/synthetic_windows.csv
-python -m log_anomaly.cli benchmark --dataset data/log_anomaly/generated/synthetic_windows.csv
-python -m log_anomaly.cli prepare --log logs/audit.jsonl --output data/log_anomaly/baseline.csv
-python -m log_anomaly.cli score --log logs/audit.jsonl --model models/artifacts/log_anomaly/isolation_forest.json.gz --output data/log_anomaly/scores.csv
-pytest tests/test_log_anomaly.py -q
-```
+\`\`\`
+
+This creates:
+- \`synthetic_audit.jsonl\`: synthetic JSONL audit records with a test-only HMAC chain.
+- \`synthetic_windows.csv\`: labelled behavioural feature windows.
+- \`synthetic_sequences.csv\`: aligned labelled sequence-frequency windows.
+- \`manifest.json\`: seed, record/window counts, scenario and label summaries.
+
+Run the unified comparison (all four algorithms use the same test windows):
+
+\`\`\`bash
+python -m log_anomaly.cli benchmark \\
+  --dataset data/log_anomaly/generated/synthetic_windows.csv \\
+  --sequence-dataset data/log_anomaly/generated/synthetic_sequences.csv \\
+  --report-out data/log_anomaly/benchmark.json \\
+  --predictions-out data/log_anomaly/predictions.csv
+\`\`\`
+
+The JSON report contains Precision, Recall, F1, ROC-AUC, Average Precision,
+confusion matrices and thresholds for each method. The predictions CSV contains
+the per-window score and anomaly decision from all four methods.
+
+## Run against a real audit log
+
+Prepare behavioural features and sequence frequencies separately:
+
+\`\`\`bash
+python -m log_anomaly.cli prepare \\
+  --log logs/audit.jsonl \\
+  --output data/log_anomaly/real_windows.csv
+
+python -m log_anomaly.cli prepare-sequences \\
+  --log logs/audit.jsonl \\
+  --output data/log_anomaly/real_sequences.csv
+\`\`\`
+
+Train deployable Isolation Forest and PCA models on a reviewed normal baseline:
+
+\`\`\`bash
+python -m log_anomaly.cli train \\
+  --dataset data/log_anomaly/real_windows.csv
+
+python -m log_anomaly.cli train-pca \\
+  --dataset data/log_anomaly/real_sequences.csv
+\`\`\`
+
+Score subsequent audit logs:
+
+\`\`\`bash
+python -m log_anomaly.cli score \\
+  --log logs/new_audit.jsonl \\
+  --model models/artifacts/log_anomaly/isolation_forest.json.gz \\
+  --output data/log_anomaly/isolation_forest_scores.csv
+
+python -m log_anomaly.cli score-pca \\
+  --log logs/new_audit.jsonl \\
+  --model models/artifacts/log_anomaly/pca_sequences.json \\
+  --output data/log_anomaly/pca_scores.csv
+\`\`\`
+
+The SVM and LOF implementations are included in the unified labelled
+benchmark. Their current comparison path evaluates the held-out windows; the
+separately exported online scoring artifacts are Isolation Forest and PCA.
+
+## Integrity and limitations
 
 HMAC verification uses the configured repository audit key provider. The
 synthetic generator contains a public test-only key; never use it for production.
-`--skip-integrity-check` is only for disposable test fixtures.
+Do not bypass integrity verification for production logs. The
+\`--skip-integrity-check\` option is intended only for disposable local fixtures.
 
-## Algorithms and evaluation
-
-Isolation Forest is the reference model. The benchmark also compares Local
-Outlier Factor (`novelty=True`) and One-Class SVM on the same split. Labelled
-synthetic examples use labels for held-out evaluation only; training excludes
-anomalous rows. Metrics include precision, recall, F1, ROC-AUC, average
-precision and confusion matrix.
-
-Synthetic data validates wiring, not real-world detection quality. The
-scenarios are intentionally injected and easier to distinguish than real
-incidents. Production evaluation needs verified, privacy-reviewed logs,
-chronological splits, false-positive review and drift monitoring. Contamination
-is a baseline threshold quantile, not a claim about actual incident prevalence.
+Synthetic data validates the implementation path, not real-world detection
+quality. Injected scenarios may be easier to separate than genuine incidents.
+Real evaluation requires privacy-reviewed logs, a manually reviewed normal
+baseline, chronological holdout periods, false-positive analysis, and drift
+monitoring. A random stratified split is used only for the current synthetic
+benchmark; do not present it as a chronological production evaluation.
