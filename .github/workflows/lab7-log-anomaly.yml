@@ -1,0 +1,45 @@
+name: lab7-log-anomaly
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lab7:
+    name: Laboratory Work 7 — four-method anomaly benchmark
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install pinned scientific test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "numpy==2.5.4" "scikit-learn==1.9.1" "pytest==9.1.1"
+      - name: Run Lab 7 unit and integration tests
+        run: python -m pytest tests/test_log_anomaly.py -q
+      - name: Generate the synthetic audit and sequence datasets
+        run: python -m log_anomaly.cli generate --output-dir data/log_anomaly/generated
+      - name: Compare One-Class SVM, Isolation Forest, LOF and PCA
+        run: |
+          python -m log_anomaly.cli benchmark \
+            --dataset data/log_anomaly/generated/synthetic_windows.csv \
+            --sequence-dataset data/log_anomaly/generated/synthetic_sequences.csv \
+            --report-out data/log_anomaly/benchmark.json \
+            --predictions-out data/log_anomaly/predictions.csv
+      - name: Upload benchmark report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lab7-log-anomaly-report
+          path: |
+            data/log_anomaly/benchmark.json
+            data/log_anomaly/predictions.csv
+          if-no-files-found: ignore
