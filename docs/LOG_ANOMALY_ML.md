@@ -2,7 +2,7 @@
 
 This module implements the four methods requested in Laboratory Work 7:
 **One-Class SVM, Isolation Forest, Local Outlier Factor (LOF), and PCA**.
-It complements the deterministic rules in \`security/audit_monitor.py\`;
+It complements the deterministic rules in `security/audit_monitor.py`;
 it must not replace hash/HMAC chain verification or the existing rules.
 
 ## Data pipeline
@@ -14,11 +14,11 @@ it must not replace hash/HMAC chain verification or the existing rules.
      denials, severity, entropy, event timing, repeated-event runs and role switches.
    - **Sequence-frequency matrix**: counts of consecutive event n-grams
      (default bigrams and trigrams), e.g.
-     \`access_granted=>analysis_started\`.
+     `access_granted=>analysis_started`.
 4. Fit detectors using only reviewed normal training windows.
 5. Score a held-out set and compare all four methods using the same split.
 
-Hash-chain fields (\`hash\`, \`prev\`, \`seq\`, \`log_id\`), process IDs and
+Hash-chain fields (`hash`, `prev`, `seq`, `log_id`), process IDs and
 correlation IDs are excluded from behavioural features. Actor and host are
 grouping/report metadata only.
 
@@ -27,7 +27,7 @@ grouping/report metadata only.
 - **Isolation Forest** operates on the behavioural feature matrix. The portable
   JSON model stores its tree representation and scaler values.
 - **One-Class SVM** learns a boundary around normal behavioural windows.
-- **LOF** (\`novelty=True\`) compares the local density of unseen windows with
+- **LOF** (`novelty=True`) compares the local density of unseen windows with
   the density around the normal training observations.
 - **PCA** operates on the sequence-frequency matrix. It scales the count matrix,
   fits PCA on normal training windows, reconstructs the input from the retained
@@ -43,25 +43,25 @@ the requirement that dimensionality is actually reduced.
 
 ## Run with synthetic data
 
-\`\`\`bash
+```bash
 python -m log_anomaly.cli generate --output-dir data/log_anomaly/generated
-\`\`\`
+```
 
 This creates:
-- \`synthetic_audit.jsonl\`: synthetic JSONL audit records with a test-only HMAC chain.
-- \`synthetic_windows.csv\`: labelled behavioural feature windows.
-- \`synthetic_sequences.csv\`: aligned labelled sequence-frequency windows.
-- \`manifest.json\`: seed, record/window counts, scenario and label summaries.
+- `synthetic_audit.jsonl`: synthetic JSONL audit records with a test-only HMAC chain.
+- `synthetic_windows.csv`: labelled behavioural feature windows.
+- `synthetic_sequences.csv`: aligned labelled sequence-frequency windows.
+- `manifest.json`: seed, record/window counts, scenario and label summaries.
 
 Run the unified comparison (all four algorithms use the same test windows):
 
-\`\`\`bash
-python -m log_anomaly.cli benchmark \\
-  --dataset data/log_anomaly/generated/synthetic_windows.csv \\
-  --sequence-dataset data/log_anomaly/generated/synthetic_sequences.csv \\
-  --report-out data/log_anomaly/benchmark.json \\
+```bash
+python -m log_anomaly.cli benchmark 
+  --dataset data/log_anomaly/generated/synthetic_windows.csv 
+  --sequence-dataset data/log_anomaly/generated/synthetic_sequences.csv 
+  --report-out data/log_anomaly/benchmark.json 
   --predictions-out data/log_anomaly/predictions.csv
-\`\`\`
+```
 
 The JSON report contains Precision, Recall, F1, ROC-AUC, Average Precision,
 confusion matrices and thresholds for each method. The predictions CSV contains
@@ -71,39 +71,39 @@ the per-window score and anomaly decision from all four methods.
 
 Prepare behavioural features and sequence frequencies separately:
 
-\`\`\`bash
-python -m log_anomaly.cli prepare \\
-  --log logs/audit.jsonl \\
+```bash
+python -m log_anomaly.cli prepare 
+  --log logs/audit.jsonl 
   --output data/log_anomaly/real_windows.csv
 
-python -m log_anomaly.cli prepare-sequences \\
-  --log logs/audit.jsonl \\
+python -m log_anomaly.cli prepare-sequences 
+  --log logs/audit.jsonl 
   --output data/log_anomaly/real_sequences.csv
-\`\`\`
+```
 
 Train deployable Isolation Forest and PCA models on a reviewed normal baseline:
 
-\`\`\`bash
-python -m log_anomaly.cli train \\
+```bash
+python -m log_anomaly.cli train 
   --dataset data/log_anomaly/real_windows.csv
 
-python -m log_anomaly.cli train-pca \\
+python -m log_anomaly.cli train-pca 
   --dataset data/log_anomaly/real_sequences.csv
-\`\`\`
+```
 
 Score subsequent audit logs:
 
-\`\`\`bash
-python -m log_anomaly.cli score \\
-  --log logs/new_audit.jsonl \\
-  --model models/artifacts/log_anomaly/isolation_forest.json.gz \\
+```bash
+python -m log_anomaly.cli score 
+  --log logs/new_audit.jsonl 
+  --model models/artifacts/log_anomaly/isolation_forest.json.gz 
   --output data/log_anomaly/isolation_forest_scores.csv
 
-python -m log_anomaly.cli score-pca \\
-  --log logs/new_audit.jsonl \\
-  --model models/artifacts/log_anomaly/pca_sequences.json \\
+python -m log_anomaly.cli score-pca 
+  --log logs/new_audit.jsonl 
+  --model models/artifacts/log_anomaly/pca_sequences.json 
   --output data/log_anomaly/pca_scores.csv
-\`\`\`
+```
 
 The SVM and LOF implementations are included in the unified labelled
 benchmark. Their current comparison path evaluates the held-out windows; the
@@ -114,7 +114,7 @@ separately exported online scoring artifacts are Isolation Forest and PCA.
 HMAC verification uses the configured repository audit key provider. The
 synthetic generator contains a public test-only key; never use it for production.
 Do not bypass integrity verification for production logs. The
-\`--skip-integrity-check\` option is intended only for disposable local fixtures.
+`--skip-integrity-check` option is intended only for disposable local fixtures.
 
 Synthetic data validates the implementation path, not real-world detection
 quality. Injected scenarios may be easier to separate than genuine incidents.
