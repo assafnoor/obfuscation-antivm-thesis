@@ -32,7 +32,8 @@ grouping/report metadata only.
 - **PCA** operates on the sequence-frequency matrix. It scales the count matrix,
   fits PCA on normal training windows, reconstructs the input from the retained
   components, and flags large mean-squared reconstruction errors. The PCA model
-  stores its vocabulary, scaler and components in JSON.
+  stores its vocabulary, scaler and components in JSON. A dedicated unknown n-gram
+  bucket preserves the count of sequence patterns not seen in the training vocabulary.
 
 The benchmark uses a stratified holdout split for reproducible comparison. It
 does not use anomaly labels to fit any detector: labels are used only to create
