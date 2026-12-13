@@ -64,7 +64,7 @@ def generate(outdir,normal=300,anomalies=30,seed=42,utc_offset_hours=3):
     csvpath=out/"synthetic_windows.csv"
     with csvpath.open("w",newline="",encoding="utf-8") as f:
         w=csv.DictWriter(f,fieldnames=[*META,"label","scenario",*FEATURES]); w.writeheader(); w.writerows(rows)
-    sequence_rows, sequence_features = extract_sequence_windows(records, utc_offset_hours=utc_offset_hours)
+    sequence_rows, sequence_features = extract_sequence_windows(records)
     for row in sequence_rows:
         bucket=int(datetime.fromisoformat(row["window_start"]).timestamp())
         row["label"],row["scenario"]=labels.get((row["actor"],row["host"],bucket),(0,"unlabelled"))
