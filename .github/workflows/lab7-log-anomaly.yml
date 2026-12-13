@@ -22,7 +22,7 @@ jobs:
       - name: Install pinned scientific test dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install "numpy==2.5.4" "scikit-learn==1.9.1" "pytest==9.1.1"
+          python -m pip install "numpy==2.5.4" "scikit-learn==1.9.1" "pytest==9.1.1" "cryptography==50.0.2"
       - name: Run Lab 7 unit and integration tests
         run: python -m pytest tests/test_log_anomaly.py -q
       - name: Generate the synthetic audit and sequence datasets
