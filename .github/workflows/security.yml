@@ -141,10 +141,43 @@ jobs:
             model_gate_work/checkpoints/best_model.pt
             model_gate_work/checkpoints/best_model.pt.manifest.json
 
+
+  lab7-anomaly:
+    name: "ЛР 7 · four-method log anomaly detection"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install pinned Lab 7 test dependencies
+        run: |
+          python -m pip install "numpy==2.5.4" "scikit-learn==1.9.1" "pytest==9.1.1" "cryptography==50.0.2"
+      - name: Run Lab 7 integration tests
+        run: python -m pytest tests/test_log_anomaly.py -q
+      - name: Generate the audit and sequence-frequency datasets
+        run: python -m log_anomaly.cli generate --output-dir data/log_anomaly/generated
+      - name: Benchmark One-Class SVM, Isolation Forest, LOF and PCA
+        run: |
+          python -m log_anomaly.cli benchmark \
+            --dataset data/log_anomaly/generated/synthetic_windows.csv \
+            --sequence-dataset data/log_anomaly/generated/synthetic_sequences.csv \
+            --report-out data/log_anomaly/benchmark.json \
+            --predictions-out data/log_anomaly/predictions.csv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lab7-log-anomaly-report
+          path: |
+            data/log_anomaly/benchmark.json
+            data/log_anomaly/predictions.csv
+          if-no-files-found: ignore
+
   release:
     name: "КТ 7·8 · sign, verify, publish (tags only)"
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [secrets, sast, build-test, model-gate]
+    needs: [secrets, sast, build-test, model-gate, lab7-anomaly]
     runs-on: ubuntu-latest
     # Protected environment: configure required reviewers = security owner,
     # so the person who trained the model cannot approve its release (SoD rule 4).
