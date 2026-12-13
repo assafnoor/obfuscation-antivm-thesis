@@ -144,18 +144,29 @@ Step-by-step details for every path are in [`docs/GUIDE.md` §7](docs/GUIDE.md).
 
 ## Classical ML for audit-log anomaly detection
 
-A separate experimental pipeline for **Классическое машинное обучение для выявления выбросов в журнале логов** is available in [`log_anomaly/`](log_anomaly/) with its [design and run guide](docs/LOG_ANOMALY_ML.md). It extracts behavioural windows from the JSONL audit log and trains an Isolation Forest baseline; the benchmark also compares LOF and One-Class SVM. This complements, and does not replace, the existing integrity verification and rule-based audit monitor.
+Laboratory Work 7 is implemented in \`log_anomaly/\` with all four requested
+methods: **One-Class SVM, Isolation Forest, Local Outlier Factor, and PCA**.
+The first three operate on behavioural windows; PCA operates on an aligned
+sequence-frequency matrix of consecutive event bigrams and trigrams.
 
 Quick start:
 
-```bash
+\`\`\`bash
 python -m log_anomaly.cli generate --output-dir data/log_anomaly/generated
-python -m log_anomaly.cli train --dataset data/log_anomaly/generated/synthetic_windows.csv
-python -m log_anomaly.cli benchmark --dataset data/log_anomaly/generated/synthetic_windows.csv
+python -m log_anomaly.cli benchmark --dataset data/log_anomaly/generated/synthetic_windows.csv --sequence-dataset data/log_anomaly/generated/synthetic_sequences.csv
 pytest tests/test_log_anomaly.py -q
-```
+\`\`\`
 
-Synthetic metrics are pipeline checks only; real evaluation requires reviewed audit logs and chronological holdout periods.
+The benchmark uses a shared stratified holdout split, trains only on normal
+training windows, and reports Precision, Recall, F1, ROC-AUC, Average Precision,
+confusion matrices, thresholds, and per-window predictions for all four methods.
+It writes \`benchmark.json\` and \`predictions.csv\` under \`data/log_anomaly/\`.
+
+For real logs, use \`prepare\` and \`prepare-sequences\`; the deployable
+Isolation Forest and PCA models can then be trained and used with \`score\`
+and \`score-pca\`. SVM and LOF are currently included in the unified comparison
+benchmark. Synthetic data is a pipeline check, not evidence of real-world
+accuracy; use reviewed logs and chronological evaluation before operational use.
 
 ## Security
 
