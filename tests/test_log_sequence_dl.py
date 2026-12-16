@@ -108,3 +108,30 @@ def test_validation_threshold_calibration_and_stratified_plelog_seed():
     assert mask.sum() == 9
     assert mask[:20].sum() >= 1
     assert mask[20:].sum() >= 1
+
+
+def test_correlation_id_keeps_a_distributed_operation_in_one_sequence():
+    records = [
+        {"ts": "2026-02-01T10:00:01Z", "seq": 1, "log_id": "stream-1",
+         "cid": "distributed-1", "actor": "api", "host": "node-a",
+         "event": "access_granted"},
+        {"ts": "2026-02-01T10:00:02Z", "seq": 2, "log_id": "stream-1",
+         "cid": "distributed-1", "actor": "worker", "host": "node-b",
+         "event": "analysis_completed"},
+    ]
+    sessions = sessionize_records(records)
+    assert len(sessions) == 1
+    assert sessions[0]["events"] == ["access_granted", "analysis_completed"]
+    assert sessions[0]["actors"] == ["api", "worker"]
+    assert sessions[0]["hosts"] == ["node-a", "node-b"]
+
+
+def test_threshold_calibration_avoids_extreme_all_positive_boundary():
+    threshold, calibration = _best_f1_threshold(
+        [0, 0, 0, 1, 1],
+        [0.10, 0.25, 0.70, 0.71, 0.90],
+    )
+    assert 0.70 < threshold < 0.71
+    assert calibration["validation_f1"] == 1.0
+    assert calibration["validation_predicted_positive_rate"] == 0.4
+    assert calibration["degenerate_validation_prediction"] is False

@@ -25,7 +25,7 @@ NORMAL_FLOWS = {
 
 ANOMALY_TYPES = (
     "order_swap", "repetition_burst", "missing_step",
-    "foreign_transition", "reverse_subsequence", "integrity_insertion",
+    "foreign_transition", "reverse_subsequence", "context_mismatch",
 )
 
 def _mutate(sequence, scenario, rng):
@@ -51,8 +51,14 @@ def _mutate(sequence, scenario, rng):
             left = rng.randrange(0, len(result) - 2)
             right = rng.randrange(left + 2, len(result) + 1)
             result[left:right] = reversed(result[left:right])
-    elif scenario == "integrity_insertion":
-        result.insert(rng.randrange(1, len(result) + 1), "audit_integrity_failure")
+    elif scenario == "context_mismatch":
+        # Insert a registered and individually legitimate event at an invalid
+        # point in another operation's lifecycle.
+        result.insert(
+            rng.randrange(1, len(result) + 1),
+            rng.choice(["backup_created", "model_activated", "key_rotated",
+                        "circuit_closed", "restore_completed"]),
+        )
     return result
 
 def generate(output_dir, normal_sessions=300, anomaly_sessions=180, seed=42):

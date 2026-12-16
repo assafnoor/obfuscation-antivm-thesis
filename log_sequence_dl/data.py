@@ -61,7 +61,10 @@ def sessionize_records(records, gap_minutes=15, min_events=2):
         host = str(record.get("host") or "<unknown>")[:255]
         cid = str(record.get("cid") or "").strip()
         if cid:
-            key = ("cid", actor, host, cid)
+            # A correlation ID may cross actors or hosts in a distributed flow.
+            # Scope it to the originating log stream, not to those metadata fields.
+            log_id = str(record.get("log_id") or "<unknown-log>")[:128]
+            key = ("cid", log_id, cid)
         else:
             base = (actor, host)
             previous = fallback_last.get(base)
@@ -79,13 +82,24 @@ def sessionize_records(records, gap_minutes=15, min_events=2):
         items.sort(key=lambda item: (item[0], item[1]))
         if len(items) < min_events:
             continue
-        kind, actor, host, session_id = key
-        actual_cid = session_id if kind == "cid" else ""
+        kind = key[0]
+        if kind == "cid":
+            _, log_id, session_id = key
+            actual_cid = session_id
+            actor = str(items[0][2].get("actor") or "<unknown>")[:128]
+            host = str(items[0][2].get("host") or "<unknown>")[:255]
+        else:
+            _, actor, host, session_id = key
+            log_id = ""
+            actual_cid = ""
         sessions.append({
             "session_id": str(session_id),
             "cid": actual_cid,
+            "log_id": log_id,
             "actor": actor,
             "host": host,
+            "actors": sorted({str(item[2].get("actor") or "<unknown>")[:128] for item in items}),
+            "hosts": sorted({str(item[2].get("host") or "<unknown>")[:255] for item in items}),
             "start": items[0][0].isoformat(),
             "events": [item[3] for item in items],
             "timestamps": [item[0].isoformat() for item in items],

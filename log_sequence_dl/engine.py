@@ -250,11 +250,12 @@ def _best_f1_threshold(labels, scores):
     if len(np.unique(y)) != 2:
         raise ValueError("threshold calibration requires both validation classes")
     ordered = np.unique(values)
-    candidates = np.concatenate((
-        [0.0],
-        (ordered[:-1] + ordered[1:]) / 2.0,
-        [1.0],
-    ))
+    # Use interior midpoints so the selected rule cannot silently collapse
+    # to "everything is anomalous" or "nothing is anomalous" on validation.
+    candidates = (
+        (ordered[:-1] + ordered[1:]) / 2.0
+        if len(ordered) > 1 else np.asarray([0.5], dtype=float)
+    )
     best = None
     for threshold in candidates:
         prediction = (values >= threshold).astype(np.int64)
@@ -264,11 +265,15 @@ def _best_f1_threshold(labels, scores):
         candidate = (float(f1), float(precision), float(recall), float(threshold))
         if best is None or candidate > best:
             best = candidate
+    validation_prediction = (values >= best[3]).astype(np.int64)
+    positive_rate = float(validation_prediction.mean())
     return best[3], {
         "validation_f1": best[0],
         "validation_precision": best[1],
         "validation_recall": best[2],
         "validation_threshold": best[3],
+        "validation_predicted_positive_rate": positive_rate,
+        "degenerate_validation_prediction": positive_rate in (0.0, 1.0),
     }
 
 def _stratified_seed_mask(labels, fraction, seed):
@@ -519,6 +524,10 @@ def run_benchmark(encoded, vocab, output_dir, epochs=5, batch_size=32,
             "known_label_fraction_per_class": 0.30,
             "known_labelled_training_sessions": int(known.sum()),
             "pseudo_labelled_training_sessions": int((~known).sum()),
+            "pseudo_label_counts": {
+                "normal": int(((~known) & (pseudo_targets == 0)).sum()),
+                "anomaly": int(((~known) & (pseudo_targets == 1)).sum()),
+            },
             "teacher": "separate normal-only DeepLog next-event model fitted only on classifier-training sessions",
         },
         "results": results,
