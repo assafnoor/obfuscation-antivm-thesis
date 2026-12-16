@@ -86,9 +86,10 @@ def generate(output_dir, normal_sessions=300, anomaly_sessions=180, seed=42):
             scenarios["normal"] += 1
         cid = f"lab8-{index:06d}"
         start = BASE + timedelta(minutes=index * 4)
+        step_seconds = rng.randint(3, 8)
         for position, event_name in enumerate(event_names):
             spec = CATALOGUE[event_name]
-            ts = start + timedelta(seconds=position * rng.randint(3, 8) + rng.random())
+            ts = start + timedelta(seconds=position * step_seconds + rng.random())
             if "denied" in event_name or "failed" in event_name or "failure" in event_name:
                 outcome = "denied" if "denied" in event_name else "failure"
             else:
