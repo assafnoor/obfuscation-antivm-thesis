@@ -240,6 +240,52 @@ def evaluate_scores(labels, scores, threshold):
         result["average_precision"] = float(average_precision_score(y, s))
     return result, prediction
 
+
+def _best_f1_threshold(labels, scores):
+    """Select a classifier threshold on validation data only."""
+    y = np.asarray(labels, dtype=np.int64)
+    values = np.asarray(scores, dtype=float)
+    if len(y) != len(values) or len(values) == 0:
+        raise ValueError("threshold calibration requires aligned non-empty arrays")
+    if len(np.unique(y)) != 2:
+        raise ValueError("threshold calibration requires both validation classes")
+    ordered = np.unique(values)
+    candidates = np.concatenate((
+        [0.0],
+        (ordered[:-1] + ordered[1:]) / 2.0,
+        [1.0],
+    ))
+    best = None
+    for threshold in candidates:
+        prediction = (values >= threshold).astype(np.int64)
+        f1 = f1_score(y, prediction, zero_division=0)
+        precision = precision_score(y, prediction, zero_division=0)
+        recall = recall_score(y, prediction, zero_division=0)
+        candidate = (float(f1), float(precision), float(recall), float(threshold))
+        if best is None or candidate > best:
+            best = candidate
+    return best[3], {
+        "validation_f1": best[0],
+        "validation_precision": best[1],
+        "validation_recall": best[2],
+        "validation_threshold": best[3],
+    }
+
+def _stratified_seed_mask(labels, fraction, seed):
+    """Choose a reproducible labelled seed from each class."""
+    values = np.asarray(labels, dtype=np.int64)
+    if not 0.05 <= fraction <= 0.8:
+        raise ValueError("known label fraction must be in [0.05, 0.8]")
+    rng = np.random.default_rng(seed)
+    selected = np.zeros(len(values), dtype=bool)
+    for class_id in (0, 1):
+        indices = np.flatnonzero(values == class_id)
+        if not len(indices):
+            raise ValueError("pseudo-labelling needs examples from both classes")
+        count = min(len(indices), max(1, int(round(len(indices) * fraction))))
+        selected[rng.choice(indices, size=count, replace=False)] = True
+    return selected
+
 def _threshold_from_normal(scores, contamination):
     return float(np.quantile(np.asarray(scores, dtype=float), 1.0 - contamination))
 
@@ -325,64 +371,109 @@ def run_benchmark(encoded, vocab, output_dir, epochs=5, batch_size=32,
     score_vectors["logbert"] = test_score
     torch.save({"state_dict": bert.state_dict(), "center": center.detach().cpu()}, checkpoints / "logbert.pt")
 
-    # 4. PLELog-inspired GRU + attention: estimate labels probabilistically from
-    #    the normal-only DeepLog teacher, retain only a small labelled seed set.
-    all_train_teacher_scores = _score_next_event(deeplog, train_rows, device, batch_size)
-    normal_train_teacher = np.asarray([
-        score for row, score in zip(train_rows, all_train_teacher_scores) if row["label"] == 0
+    # Reserve a validation subset from the outer training fold. It is not used
+    # to update model weights; it is used only to calibrate classifier thresholds.
+    from sklearn.model_selection import train_test_split as _split
+    classifier_targets = np.asarray([row["label"] for row in train_rows], dtype=np.int64)
+    classifier_train_idx, classifier_val_idx = _split(
+        np.arange(len(train_rows)), test_size=0.20,
+        random_state=seed + 100, stratify=classifier_targets,
+    )
+    classifier_train_rows = [train_rows[index] for index in classifier_train_idx]
+    classifier_val_rows = [train_rows[index] for index in classifier_val_idx]
+    y_classifier_train = classifier_targets[classifier_train_idx]
+    y_classifier_val = classifier_targets[classifier_val_idx]
+    classifier_epochs = max(epochs * 2, 4)
+    classifier_thresholds = {}
+
+    # 4. PLELog-inspired GRU + attention. A separate normal-only DeepLog teacher
+    # is fitted on classifier-training normals; validation sequences never
+    # participate in teacher fitting or pseudo-label generation.
+    normal_classifier_rows = [
+        row for row in classifier_train_rows if row["label"] == 0
+    ]
+    ple_teacher = DeepLogLSTM(vocab["vocab_size"]).to(device)
+    _train_next_event(
+        ple_teacher, normal_classifier_rows, device,
+        epochs, batch_size, 0.002, seed + 30,
+    )
+    teacher_train_scores = _score_next_event(
+        ple_teacher, classifier_train_rows, device, batch_size
+    )
+    teacher_val_scores = _score_next_event(
+        ple_teacher, classifier_val_rows, device, batch_size
+    )
+    teacher_normal_scores = np.asarray([
+        score for row, score in zip(classifier_train_rows, teacher_train_scores)
+        if row["label"] == 0
     ])
-    teacher_threshold = _threshold_from_normal(normal_train_teacher, contamination)
-    scale = max(float(np.std(normal_train_teacher)), 1e-4)
+    teacher_threshold = _threshold_from_normal(teacher_normal_scores, contamination)
+    teacher_scale = max(float(np.std(teacher_normal_scores)), 1e-4)
     teacher_probability = 1.0 / (1.0 + np.exp(-np.clip(
-        (all_train_teacher_scores - teacher_threshold) / scale, -30, 30
+        (teacher_train_scores - teacher_threshold) / teacher_scale, -30, 30
     )))
-    rng = np.random.default_rng(seed + 3)
-    known = rng.random(len(train_rows)) < 0.20
+    known = _stratified_seed_mask(y_classifier_train, 0.30, seed + 31)
     pseudo_targets = (teacher_probability >= 0.5).astype(np.int64)
     pseudo_weights = np.maximum(0.25, np.abs(teacher_probability - 0.5) * 2.0)
-    ple_targets = np.asarray([
-        row["label"] if known[pos] else pseudo_targets[pos]
-        for pos, row in enumerate(train_rows)
-    ], dtype=np.int64)
+    ple_targets = np.where(known, y_classifier_train, pseudo_targets)
     ple_weights = np.where(known, 1.0, pseudo_weights)
     plelog = _classifier_model("plelog_gru_attention", vocab, device)
     _train_classifier(
-        plelog, train_rows, ple_targets, ple_weights, device,
-        epochs, batch_size, 0.001, seed + 4,
+        plelog, classifier_train_rows, ple_targets, ple_weights, device,
+        classifier_epochs, batch_size, 0.001, seed + 32,
+    )
+    ple_val_scores = _score_classifier(
+        plelog, classifier_val_rows, device, batch_size
+    )
+    ple_threshold, ple_calibration = _best_f1_threshold(
+        y_classifier_val, ple_val_scores
     )
     test_score = _score_classifier(plelog, test_rows, device, batch_size)
     results["plelog_gru_attention"], predictions["plelog_gru_attention"] = evaluate_scores(
-        y_test, test_score, 0.5
+        y_test, test_score, ple_threshold
     )
     score_vectors["plelog_gru_attention"] = test_score
+    classifier_thresholds["plelog_gru_attention"] = ple_calibration
     torch.save(plelog.state_dict(), checkpoints / "plelog_gru_attention.pt")
 
-    # 5. LogRobust: semantic bidirectional sequence classifier with attention.
+    # 5. LogRobust-inspired semantic Bi-LSTM with temporal attention.
+    supervised_targets = y_classifier_train
+    supervised_weights = np.ones(len(classifier_train_rows), dtype=np.float32)
     logrobust = _classifier_model("logrobust_bilstm_attention", vocab, device)
-    supervised_targets = np.asarray([row["label"] for row in train_rows], dtype=np.int64)
-    supervised_weights = np.ones(len(train_rows), dtype=np.float32)
     _train_classifier(
-        logrobust, train_rows, supervised_targets, supervised_weights, device,
-        epochs, batch_size, 0.001, seed + 5,
+        logrobust, classifier_train_rows, supervised_targets, supervised_weights,
+        device, classifier_epochs, batch_size, 0.001, seed + 33,
+    )
+    logrobust_val_scores = _score_classifier(
+        logrobust, classifier_val_rows, device, batch_size
+    )
+    logrobust_threshold, logrobust_calibration = _best_f1_threshold(
+        y_classifier_val, logrobust_val_scores
     )
     test_score = _score_classifier(logrobust, test_rows, device, batch_size)
     results["logrobust_bilstm_attention"], predictions["logrobust_bilstm_attention"] = evaluate_scores(
-        y_test, test_score, 0.5
+        y_test, test_score, logrobust_threshold
     )
     score_vectors["logrobust_bilstm_attention"] = test_score
+    classifier_thresholds["logrobust_bilstm_attention"] = logrobust_calibration
     torch.save(logrobust.state_dict(), checkpoints / "logrobust_bilstm_attention.pt")
 
-    # 6. CNN: convolutional classifier for local event n-gram patterns.
+    # 6. Multi-kernel CNN for local event transitions.
     cnn = _classifier_model("cnn_sequence", vocab, device)
     _train_classifier(
-        cnn, train_rows, supervised_targets, supervised_weights, device,
-        epochs, batch_size, 0.001, seed + 6,
+        cnn, classifier_train_rows, supervised_targets, supervised_weights,
+        device, classifier_epochs, batch_size, 0.001, seed + 34,
+    )
+    cnn_val_scores = _score_classifier(cnn, classifier_val_rows, device, batch_size)
+    cnn_threshold, cnn_calibration = _best_f1_threshold(
+        y_classifier_val, cnn_val_scores
     )
     test_score = _score_classifier(cnn, test_rows, device, batch_size)
     results["cnn_sequence"], predictions["cnn_sequence"] = evaluate_scores(
-        y_test, test_score, 0.5
+        y_test, test_score, cnn_threshold
     )
     score_vectors["cnn_sequence"] = test_score
+    classifier_thresholds["cnn_sequence"] = cnn_calibration
     torch.save(cnn.state_dict(), checkpoints / "cnn_sequence.pt")
 
     output = Path(output_dir)
@@ -411,6 +502,9 @@ def run_benchmark(encoded, vocab, output_dir, epochs=5, batch_size=32,
         "dataset_sessions": len(encoded),
         "training_sessions": len(train_rows),
         "training_normal_sessions": len(normal_rows),
+        "classifier_training_sessions": len(classifier_train_rows),
+        "classifier_validation_sessions": len(classifier_val_rows),
+        "classifier_epochs": classifier_epochs,
         "test_sessions": len(test_rows),
         "test_anomalies": int(y_test.sum()),
         "event_vocabulary_size": vocab["vocab_size"],
@@ -419,16 +513,31 @@ def run_benchmark(encoded, vocab, output_dir, epochs=5, batch_size=32,
         "batch_size": batch_size,
         "max_sequence_length": max(len(row["input_ids"]) for row in encoded),
         "split": "stratified random holdout; synthetic session-level evaluation",
-        "thresholding": "unsupervised models use the configured upper quantile of normal-train scores; classifiers use probability 0.5",
+        "thresholding": "DeepLog/LogAnomaly/LogBERT use normal-training score quantiles; classifier thresholds are selected by validation F1 on a held-out subset of training data",
+        "classifier_threshold_calibration": classifier_thresholds,
         "plelog_label_estimation": {
-            "known_label_fraction": 0.20,
+            "known_label_fraction_per_class": 0.30,
+            "known_labelled_training_sessions": int(known.sum()),
             "pseudo_labelled_training_sessions": int((~known).sum()),
-            "teacher": "normal-only DeepLog next-event score",
+            "teacher": "separate normal-only DeepLog next-event model fitted only on classifier-training sessions",
         },
         "results": results,
         "predictions_csv": str(prediction_path),
         "checkpoints_dir": str(checkpoints),
         "warning": "Synthetic benchmark results are not estimates of real-world performance.",
     }
+    vocabulary_payload = {
+        "event_names": vocab["event_names"],
+        "event_to_id": vocab["event_to_id"],
+        "word_to_id": vocab["word_to_id"],
+        "description_ids": vocab["description_ids"],
+        "vocab_size": vocab["vocab_size"],
+        "word_vocab_size": vocab["word_vocab_size"],
+        "description_width": vocab["description_width"],
+    }
+    (output / "vocabulary.json").write_text(
+        json.dumps(vocabulary_payload, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
     (output / "benchmark.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     return report
