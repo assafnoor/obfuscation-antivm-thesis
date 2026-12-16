@@ -36,6 +36,7 @@ def test_vocabulary_covers_registered_events_and_semantics():
     assert vocab["vocab_size"] == len(CATALOGUE) + 3
     assert len(vocab["description_ids"]) == vocab["vocab_size"]
     assert vocab["word_vocab_size"] > 2
+    assert "доступ" in vocab["word_to_id"]
 
 def test_synthetic_sessions_are_separate_from_event_label_records(tmp_path):
     result = generate(tmp_path, normal_sessions=60, anomaly_sessions=36, seed=7)
@@ -135,3 +136,13 @@ def test_threshold_calibration_avoids_extreme_all_positive_boundary():
     assert calibration["validation_f1"] == 1.0
     assert calibration["validation_predicted_positive_rate"] == 0.4
     assert calibration["degenerate_validation_prediction"] is False
+
+
+def test_context_mismatch_uses_registered_but_out_of_context_events():
+    import random
+    from security.audit_events import CATALOGUE
+    from log_sequence_dl.synthetic import _mutate
+    base = ["access_granted", "sample_submitted", "analysis_completed"]
+    mutated = _mutate(base, "context_mismatch", random.Random(12))
+    assert len(mutated) == len(base) + 1
+    assert all(event in CATALOGUE for event in mutated)

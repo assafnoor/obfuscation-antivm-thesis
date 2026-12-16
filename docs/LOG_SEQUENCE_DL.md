@@ -14,11 +14,13 @@ host, process and correlation identifiers). The event catalogue in
 \`security/audit_events.py\` currently defines 41 event types across seven
 categories.
 
-The pipeline groups records by \`(actor, host, cid)\`, sorts each group by UTC
-timestamp and sequence number, and treats it as an ordered session. If a record
-has no correlation ID, a fallback session is formed from actor/host records
-separated by a configurable time gap. This fallback is a practical heuristic,
-not a replacement for correct correlation IDs in production.
+The pipeline groups records by \`(log_id, cid)\`, sorts each group by UTC
+timestamp and sequence number, and treats it as an ordered session. Actor and
+host are retained as metadata and may change inside a correlated operation;
+they do not split a valid correlation chain. If a record has no correlation ID,
+a fallback session is formed from actor/host records separated by a configurable
+time gap. This fallback is a practical heuristic, not a replacement for
+correct correlation IDs in production.
 
 The event vocabulary is fixed from the registered audit catalogue plus three
 reserved tokens: PAD, MASK and UNK. Each registered event also receives a
@@ -49,9 +51,9 @@ rotation, failover recovery and backup verification.
 Anomalous sequences are produced by perturbing otherwise valid flows. The
 scenarios include an adjacent event-order swap, a repetition burst, a missing
 intermediate step, a foreign transition from another operation, a reversed
-subsequence and an inserted audit-integrity event. Several scenarios therefore
-contain events that are individually legitimate; the anomaly is in the event
-order or chain structure. This directly reflects the assignment's premise that
+subsequence and a context-mismatched event drawn from another registered operation. The
+context-mismatch mutation deliberately uses an event that is individually
+legitimate; the anomaly is in where it appears in the event chain. This directly reflects the assignment's premise that
 an anomaly may be a sequence rather than a single message.
 
 The synthetic HMAC key is public and test-only. It must never be used to sign
