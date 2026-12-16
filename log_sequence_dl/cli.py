@@ -19,6 +19,14 @@ def _verify_real_log(path):
         raise ValueError("audit log integrity check failed: " +
                          str(getattr(result, "message", "invalid chain")))
 
+def _verify_benchmark_log(path):
+    """Select the configured verifier for a synthetic or production audit stream."""
+    records = read_jsonl(path)
+    if records and records[0].get("kid") == "lab8-synthetic-only":
+        _verify_synthetic_chain(path)
+    else:
+        _verify_real_log(path)
+
 def _verify_synthetic_chain(path):
     import hashlib
     import hmac
@@ -100,7 +108,7 @@ def main():
     elif args.command == "benchmark":
         if args.device == "cuda" and not torch.cuda.is_available():
             raise ValueError("CUDA was requested but is not available")
-        _verify_synthetic_chain(args.log)
+        _verify_benchmark_log(args.log)
         sessions = load_sessions(
             args.log, args.labels, gap_minutes=args.gap_minutes,
             min_events=args.min_events,
@@ -111,7 +119,7 @@ def main():
             encoded, vocab, args.output_dir, epochs=args.epochs,
             batch_size=args.batch_size, test_size=args.test_size,
             contamination=args.contamination, seed=args.seed,
-            device_name=args.device,
+            device_name=args.device, max_length=args.max_length,
         )
         print(json.dumps(result, indent=2))
     else:
