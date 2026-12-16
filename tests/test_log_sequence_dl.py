@@ -44,9 +44,8 @@ def test_synthetic_sessions_are_separate_from_event_label_records(tmp_path):
     _verify_synthetic_chain(result["log"])
     labels = list(csv.DictReader(Path(result["labels"]).open(encoding="utf-8")))
     assert len(labels) == 96
-    assert all("label" not in record for record in json.loads(
-        Path(result["log"]).read_text(encoding="utf-8").splitlines()[0]
-    ).items())
+    first_event = json.loads(Path(result["log"]).read_text(encoding="utf-8").splitlines()[0])
+    assert "label" not in first_event
 
 def test_all_model_families_return_expected_shapes():
     vocab = build_vocab()
@@ -84,3 +83,12 @@ def test_end_to_end_six_model_benchmark(tmp_path):
     assert all("f1" in report["results"][name] for name in expected)
     assert all((tmp_path / "benchmark" / "models" / f"{name}.pt").exists()
                for name in expected)
+
+
+def test_generated_session_timestamps_match_ordered_event_stream(tmp_path):
+    result = generate(tmp_path, normal_sessions=40, anomaly_sessions=24, seed=23)
+    sessions = load_sessions(result["log"], result["labels"])
+    assert len(sessions) == 64
+    for session in sessions:
+        parsed = [item for item in session["timestamps"]]
+        assert parsed == sorted(parsed)
