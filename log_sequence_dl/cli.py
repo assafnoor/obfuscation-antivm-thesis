@@ -53,7 +53,7 @@ def main():
     gen = commands.add_parser("generate", help="generate synthetic, labelled audit sequences")
     gen.add_argument("--output-dir", default="data/log_sequence_dl/generated")
     gen.add_argument("--normal-sessions", type=int, default=300)
-    gen.add_argument("--anomaly-sessions", type=int, default=180)
+    gen.add_argument("--anomaly-sessions", type=int, default=75)
     gen.add_argument("--seed", type=int, default=42)
 
     prep = commands.add_parser("prepare", help="extract ordered sessions from a real audit log")
