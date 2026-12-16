@@ -168,6 +168,30 @@ and \`score-pca\`. SVM and LOF are currently included in the unified comparison
 benchmark. Synthetic data is a pipeline check, not evidence of real-world
 accuracy; use reviewed logs and chronological evaluation before operational use.
 
+
+## Deep learning for audit-log sequence anomalies — Laboratory Work 8
+
+A separate experimental pipeline is available in \`log_sequence_dl/\`. It
+preserves event order inside correlated audit sessions and compares six
+sequence models: **DeepLog, LogAnomaly, LogBERT, PLELog-inspired GRU attention,
+LogRobust-inspired Bi-LSTM attention, and a multi-kernel CNN**.
+
+Quick start:
+
+\`\`\`bash
+python -m log_sequence_dl.cli generate --output-dir data/log_sequence_dl/generated
+python -m log_sequence_dl.cli benchmark --log data/log_sequence_dl/generated/synthetic_audit.jsonl --labels data/log_sequence_dl/generated/labels.csv --output-dir data/log_sequence_dl/benchmark
+python -m pytest tests/test_log_sequence_dl.py -q
+\`\`\`
+
+The report and per-session predictions are written to
+\`data/log_sequence_dl/benchmark/\`. DeepLog, LogAnomaly and LogBERT train on
+normal sessions only; the PLELog-inspired model uses a probabilistic
+pseudo-label stage; LogRobust-inspired Bi-LSTM and CNN use labelled synthetic
+training sessions. The implementation adaptations and research limitations
+are documented in [docs/LOG_SEQUENCE_DL.md](docs/LOG_SEQUENCE_DL.md).
+Synthetic results are not production accuracy claims.
+
 ## Security
 
 The security labs (ЛР 1–3: threat model, security architecture, access-control matrix and
