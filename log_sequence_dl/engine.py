@@ -144,7 +144,13 @@ def _train_logbert(model, normal_rows, device, epochs, batch_size, seed):
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 2.0)
             optimizer.step()
-    return center
+    model.eval()
+    final_pooled = []
+    with torch.no_grad():
+        for _, x, _, _ in _batches(normal_rows, batch_size, device):
+            _, vectors = model.encode(x)
+            final_pooled.append(vectors)
+    return torch.cat(final_pooled, dim=0).mean(dim=0).detach()
 
 @torch.no_grad()
 def _score_logbert(model, rows, center, device, batch_size):
@@ -260,6 +266,8 @@ def run_benchmark(encoded, vocab, output_dir, epochs=5, batch_size=32,
         raise ValueError("contamination must be in [0.001, 0.25]")
     if epochs < 1 or batch_size < 4:
         raise ValueError("epochs must be >=1 and batch_size >=4")
+    seed_everything(seed)
+    torch.set_num_threads(1)
     if any(item["label"] not in (0, 1) for item in encoded):
         raise ValueError("benchmark requires labels for every session")
     labels = np.asarray([item["label"] for item in encoded], dtype=np.int64)
@@ -395,7 +403,7 @@ def run_benchmark(encoded, vocab, output_dir, epochs=5, batch_size=32,
             }
             for name in model_names:
                 item[f"{name}_score"] = float(score_vectors[name][position])
-                item[f"{name}_prediction"] = int(predictions[name][position][position] if isinstance(predictions[name], np.ndarray) and predictions[name].ndim > 1 else predictions[name][position])
+                item[f"{name}_prediction"] = int(predictions[name][position])
             writer.writerow(item)
 
     report = {
