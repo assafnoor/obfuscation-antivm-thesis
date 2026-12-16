@@ -174,10 +174,50 @@ jobs:
             data/log_anomaly/predictions.csv
           if-no-files-found: ignore
 
+
+  lab8-sequence-dl:
+    name: "ЛР 8 · deep sequence anomaly detection"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "\${{ env.PYTHON_VERSION }}"
+      - name: Install locked dependencies and pinned CPU PyTorch
+        run: |
+          pip install --require-hashes -r requirements.lock
+          pip install --no-deps "torch==\${TORCH_VERSION}" --index-url https://download.pytorch.org/whl/cpu
+          python -c "import torch; print('torch', torch.__version__)"
+      - name: Run Lab 8 unit and integration tests
+        run: python -m pytest tests/test_log_sequence_dl.py -q
+      - name: Generate synthetic ordered audit sessions
+        run: |
+          python -m log_sequence_dl.cli generate \
+            --output-dir data/log_sequence_dl/generated \
+            --normal-sessions 120 \
+            --anomaly-sessions 72
+      - name: Train and compare six sequence models
+        run: |
+          python -m log_sequence_dl.cli benchmark \
+            --log data/log_sequence_dl/generated/synthetic_audit.jsonl \
+            --labels data/log_sequence_dl/generated/labels.csv \
+            --output-dir data/log_sequence_dl/benchmark \
+            --epochs 3 --batch-size 32
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lab8-deep-sequence-report
+          path: |
+            data/log_sequence_dl/benchmark/benchmark.json
+            data/log_sequence_dl/benchmark/predictions.csv
+            data/log_sequence_dl/benchmark/models/*.pt
+          if-no-files-found: ignore
+
   release:
     name: "КТ 7·8 · sign, verify, publish (tags only)"
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [secrets, sast, build-test, model-gate, lab7-anomaly]
+    needs: [secrets, sast, build-test, model-gate, lab7-anomaly, lab8-sequence-dl]
     runs-on: ubuntu-latest
     # Protected environment: configure required reviewers = security owner,
     # so the person who trained the model cannot approve its release (SoD rule 4).
