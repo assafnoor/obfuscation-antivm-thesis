@@ -195,8 +195,8 @@ jobs:
         run: |
           python -m log_sequence_dl.cli generate \
             --output-dir data/log_sequence_dl/generated \
-            --normal-sessions 120 \
-            --anomaly-sessions 72
+            --normal-sessions 180 \
+            --anomaly-sessions 45
       - name: Train and compare six sequence models
         run: |
           python -m log_sequence_dl.cli benchmark \
