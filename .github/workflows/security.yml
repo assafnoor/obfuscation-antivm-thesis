@@ -183,11 +183,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "\${{ env.PYTHON_VERSION }}"
+          python-version: "${{ env.PYTHON_VERSION }}"
       - name: Install locked dependencies and pinned CPU PyTorch
         run: |
           pip install --require-hashes -r requirements.lock
-          pip install --no-deps "torch==\${TORCH_VERSION}" --index-url https://download.pytorch.org/whl/cpu
+          pip install --no-deps "torch==${TORCH_VERSION}" --index-url https://download.pytorch.org/whl/cpu
           python -c "import torch; print('torch', torch.__version__)"
       - name: Run Lab 8 unit and integration tests
         run: python -m pytest tests/test_log_sequence_dl.py -q
