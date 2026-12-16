@@ -7,7 +7,7 @@ import pytest
 import torch
 
 from log_sequence_dl.data import (
-    build_vocab, encode_sessions, load_sessions, sessionize_records,
+    build_vocab, encode_sessions, load_sessions, sessionize_records, _words,
 )
 from log_sequence_dl.synthetic import generate
 from log_sequence_dl.models import (
@@ -73,7 +73,7 @@ def test_end_to_end_six_model_benchmark(tmp_path):
     report = run_benchmark(
         encoded, vocab, tmp_path / "benchmark",
         epochs=1, batch_size=16, test_size=0.25,
-        contamination=0.05, seed=5, device_name="cpu",
+        contamination=0.05, seed=5, device_name="cpu", max_length=32,
     )
     expected = {
         "deeplog", "loganomaly", "logbert", "plelog_gru_attention",
@@ -170,3 +170,27 @@ def test_logrobust_bilstm_is_invariant_to_batch_padding():
         batch_logits, batch_attention = model(padded_batch)
     assert torch.allclose(alone_logits[0], batch_logits[0], atol=1e-6)
     assert torch.all(batch_attention[0, 3:] == 0)
+
+
+def test_semantic_tokenizer_handles_latin_cyrillic_and_numbers():
+    assert _words("Access_granted ДОСТУП: ключи-key 42") == [
+        "access", "granted", "доступ", "ключи", "key", "42"
+    ]
+
+
+def test_benchmark_integrity_dispatches_for_synthetic_and_real_logs(tmp_path, monkeypatch):
+    from log_sequence_dl import cli
+    synthetic = generate(tmp_path / "synthetic", normal_sessions=40, anomaly_sessions=20)
+    calls = []
+    monkeypatch.setattr(cli, "_verify_synthetic_chain", lambda path: calls.append("synthetic"))
+    monkeypatch.setattr(cli, "_verify_real_log", lambda path: calls.append("real"))
+    cli._verify_benchmark_log(synthetic["log"])
+    assert calls == ["synthetic"]
+
+    real_log = tmp_path / "real.jsonl"
+    real_log.write_text(json.dumps({
+        "ts": "2026-02-01T10:00:00Z", "event": "access_granted",
+        "kid": "production-key-1"
+    }) + "\n", encoding="utf-8")
+    cli._verify_benchmark_log(real_log)
+    assert calls == ["synthetic", "real"]
