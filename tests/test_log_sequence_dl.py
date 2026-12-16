@@ -31,6 +31,8 @@ def test_sessionization_preserves_order_inside_correlation_id():
 
 def test_vocabulary_covers_registered_events_and_semantics():
     from security.audit_events import CATALOGUE
+    from log_sequence_dl.data import _words
+    assert "доступ" in _words(CATALOGUE["access_granted"].description)
     vocab = build_vocab()
     assert set(CATALOGUE).issubset(vocab["event_to_id"])
     assert vocab["vocab_size"] == len(CATALOGUE) + 3

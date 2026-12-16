@@ -132,7 +132,7 @@ def attach_labels(sessions, label_map):
     return output
 
 def _words(text):
-    return re.findall(r"[^\W_]+", str(text).casefold(), flags=re.UNICODE)
+    return re.findall(r"[a-zа-яё0-9]+", str(text).casefold(), flags=re.IGNORECASE)
 
 def build_vocab():
     """Build event IDs and semantic word-piece lists from the audit event catalogue."""
