@@ -103,7 +103,7 @@ The GRU reads event semantic vectors and an attention layer assigns weights to
 the positions that are most informative for the final sequence decision. To
 reflect the probabilistic-label-estimation component, a DeepLog teacher is
 trained on normal training sessions. Its sequence scores are converted into
-pseudo-label probabilities; 20% of the training labels are retained as a
+pseudo-label probabilities; 30% of the training labels from each class are retained as a
 labelled seed set and the remaining training examples use confidence-weighted
 pseudo-labels.
 
@@ -133,8 +133,9 @@ and test partition at the session level. Labels are not included in the raw
 audit records. The test labels are used only for metric calculation.
 
 - DeepLog, LogAnomaly and LogBERT are fitted only on normal sessions from the
-  training partition. Their decision thresholds are the configured upper
-  quantile of their normal-training anomaly scores.
+  training partition. A separate normal-only calibration subset is held out
+  from model fitting, and the decision threshold is the configured upper
+  quantile of its anomaly scores.
 - The PLELog-inspired variant uses the normal-only DeepLog teacher plus a
   limited labelled seed subset and confidence-weighted pseudo-labels.
 - LogRobust-inspired Bi-LSTM and CNN use the classifier-training labels.
@@ -157,7 +158,7 @@ by the project CI), then generate the synthetic audit sequences:
 python -m log_sequence_dl.cli generate \\
   --output-dir data/log_sequence_dl/generated \\
   --normal-sessions 300 \\
-  --anomaly-sessions 180
+  --anomaly-sessions 75
 \`\`\`
 
 Run the six-model comparison:
@@ -200,7 +201,9 @@ can be evaluated on operational data.
    sequences is required for external validity.
 3. The random stratified split is appropriate for a repeatable synthetic
    comparison, but production evaluation should also use a chronological split
-   and a later time period as an unseen test set.
+   and a later time period as an unseen test set. For the three normal-only
+   detectors, threshold calibration uses a separate normal-only subset carved
+   out of the training partition rather than the samples used to fit weights.
 4. DeepLog, LogAnomaly and LogBERT are normal-only sequence detectors. The
    PLELog-inspired, LogRobust-inspired and CNN classifiers use labelled or
    pseudo-labelled training and therefore have different supervision
