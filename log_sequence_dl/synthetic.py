@@ -61,7 +61,7 @@ def _mutate(sequence, scenario, rng):
         )
     return result
 
-def generate(output_dir, normal_sessions=300, anomaly_sessions=180, seed=42):
+def generate(output_dir, normal_sessions=300, anomaly_sessions=75, seed=42):
     if normal_sessions < 40 or anomaly_sessions < 20:
         raise ValueError("need at least 40 normal and 20 anomalous sessions")
     rng = random.Random(seed)
