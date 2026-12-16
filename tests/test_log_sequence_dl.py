@@ -66,7 +66,7 @@ def test_all_model_families_return_expected_shapes():
 
 def test_end_to_end_six_model_benchmark(tmp_path):
     generated = tmp_path / "source"
-    result = generate(generated, normal_sessions=80, anomaly_sessions=48, seed=19)
+    result = generate(generated, normal_sessions=80, anomaly_sessions=24, seed=19)
     sessions = load_sessions(result["log"], result["labels"])
     vocab = build_vocab()
     encoded = encode_sessions(sessions, vocab, max_length=32)
@@ -82,6 +82,8 @@ def test_end_to_end_six_model_benchmark(tmp_path):
     assert set(report["results"]) == expected
     assert Path(report["predictions_csv"]).exists()
     assert all("f1" in report["results"][name] for name in expected)
+    assert report["unsupervised_fit_normal_sessions"] >= 20
+    assert report["normal_threshold_calibration_sessions"] >= 5
     assert all((tmp_path / "benchmark" / "models" / f"{name}.pt").exists()
                for name in expected)
 
@@ -146,3 +148,25 @@ def test_context_mismatch_uses_registered_but_out_of_context_events():
     mutated = _mutate(base, "context_mismatch", random.Random(12))
     assert len(mutated) == len(base) + 1
     assert all(event in CATALOGUE for event in mutated)
+
+
+def test_logrobust_bilstm_is_invariant_to_batch_padding():
+    vocab = build_vocab()
+    names = [
+        "access_granted", "sample_submitted", "analysis_completed",
+        "model_loaded", "audit_verified", "backup_created",
+    ]
+    ids = [vocab["event_to_id"][name] for name in names]
+    short = torch.tensor([[ids[0], ids[1], ids[2]]], dtype=torch.long)
+    padded_batch = torch.tensor([
+        [ids[0], ids[1], ids[2], 0, 0],
+        [ids[3], ids[4], ids[5], ids[0], ids[1]],
+    ], dtype=torch.long)
+    model = LogRobustBiLSTMAttention(
+        vocab["description_ids"], vocab["word_vocab_size"]
+    ).eval()
+    with torch.no_grad():
+        alone_logits, _ = model(short)
+        batch_logits, batch_attention = model(padded_batch)
+    assert torch.allclose(alone_logits[0], batch_logits[0], atol=1e-6)
+    assert torch.all(batch_attention[0, 3:] == 0)
