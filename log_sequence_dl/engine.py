@@ -309,7 +309,8 @@ def _classifier_model(name, vocab, device):
     raise ValueError(f"unknown sequence classifier: {name}")
 
 def run_benchmark(encoded, vocab, output_dir, epochs=5, batch_size=32,
-                  test_size=0.25, contamination=0.05, seed=42, device_name="cpu"):
+                  test_size=0.25, contamination=0.05, seed=42, device_name="cpu",
+                  max_length=64):
     from sklearn.model_selection import train_test_split
     if not 0.05 <= test_size <= 0.5:
         raise ValueError("test_size must be in [0.05, 0.5]")
@@ -317,6 +318,10 @@ def run_benchmark(encoded, vocab, output_dir, epochs=5, batch_size=32,
         raise ValueError("contamination must be in [0.001, 0.25]")
     if epochs < 1 or batch_size < 4:
         raise ValueError("epochs must be >=1 and batch_size >=4")
+    if not 4 <= max_length <= 512:
+        raise ValueError("max_length must be in [4, 512]")
+    if any(len(row["input_ids"]) > max_length for row in encoded):
+        raise ValueError("encoded sequence exceeds configured max_length")
     seed_everything(seed)
     torch.set_num_threads(1)
     if any(item["label"] not in (0, 1) for item in encoded):
@@ -373,7 +378,7 @@ def run_benchmark(encoded, vocab, output_dir, epochs=5, batch_size=32,
     torch.save(loganomaly.state_dict(), checkpoints / "loganomaly.pt")
 
     # 3. LogBERT: masked event modelling plus normal-representation compactness.
-    bert = LogBERT(vocab["vocab_size"], max_length=max(len(row["input_ids"]) for row in encoded)).to(device)
+    bert = LogBERT(vocab["vocab_size"], max_length=max_length).to(device)
     center = _train_logbert(bert, normal_fit_rows, device, epochs, batch_size, seed + 2)
     normal_score = _score_logbert(bert, normal_calibration_rows, center, device, batch_size)
     test_score = _score_logbert(bert, test_rows, center, device, batch_size)
@@ -523,7 +528,7 @@ def run_benchmark(encoded, vocab, output_dir, epochs=5, batch_size=32,
         "semantic_word_vocabulary_size": vocab["word_vocab_size"],
         "epochs": epochs,
         "batch_size": batch_size,
-        "max_sequence_length": max(len(row["input_ids"]) for row in encoded),
+        "max_sequence_length": max_length,
         "split": "stratified random holdout; synthetic session-level evaluation",
         "thresholding": "DeepLog/LogAnomaly/LogBERT use a held-out normal-only calibration subset from the outer training fold; classifier thresholds are selected by validation F1 on a separate held-out subset of training data",
         "classifier_threshold_calibration": classifier_thresholds,
