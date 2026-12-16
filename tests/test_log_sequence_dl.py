@@ -14,7 +14,7 @@ from log_sequence_dl.models import (
     DeepLogLSTM, LogAnomalyLSTM, LogBERT,
     PLELogGRUAttention, LogRobustBiLSTMAttention, CNNSequenceClassifier,
 )
-from log_sequence_dl.engine import run_benchmark
+from log_sequence_dl.engine import run_benchmark, _best_f1_threshold, _stratified_seed_mask
 from log_sequence_dl.cli import _verify_synthetic_chain
 
 def test_sessionization_preserves_order_inside_correlation_id():
@@ -92,3 +92,19 @@ def test_generated_session_timestamps_match_ordered_event_stream(tmp_path):
     for session in sessions:
         parsed = [item for item in session["timestamps"]]
         assert parsed == sorted(parsed)
+
+
+def test_validation_threshold_calibration_and_stratified_plelog_seed():
+    threshold, metrics = _best_f1_threshold(
+        [0, 0, 0, 1, 1],
+        [0.10, 0.25, 0.70, 0.71, 0.90],
+    )
+    assert 0.70 < threshold <= 0.71
+    assert metrics["validation_f1"] == 1.0
+
+    mask = _stratified_seed_mask(
+        np.asarray([0] * 20 + [1] * 10), fraction=0.30, seed=41
+    )
+    assert mask.sum() == 9
+    assert mask[:20].sum() >= 1
+    assert mask[20:].sum() >= 1
