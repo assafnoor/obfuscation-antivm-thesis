@@ -211,6 +211,7 @@ jobs:
           path: |
             data/log_sequence_dl/benchmark/benchmark.json
             data/log_sequence_dl/benchmark/predictions.csv
+            data/log_sequence_dl/benchmark/vocabulary.json
             data/log_sequence_dl/benchmark/models/*.pt
           if-no-files-found: ignore
 
