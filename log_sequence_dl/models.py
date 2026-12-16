@@ -2,6 +2,7 @@
 import torch
 from torch import nn
 from torch.nn import functional as F
+from torch.nn.utils.rnn import pack_padded_sequence, pad_packed_sequence
 
 class EventSemanticEmbedding(nn.Module):
     """Average trainable word embeddings for event name/category/description tokens."""
@@ -139,7 +140,15 @@ class LogRobustBiLSTMAttention(nn.Module):
 
     def forward(self, event_ids):
         valid = event_ids.ne(0)
-        hidden, _ = self.bilstm(self.semantic(event_ids))
+        lengths = valid.sum(dim=1).clamp_min(1).to(device="cpu")
+        embedded = self.semantic(event_ids)
+        packed = pack_padded_sequence(
+            embedded, lengths, batch_first=True, enforce_sorted=False
+        )
+        packed_hidden, _ = self.bilstm(packed)
+        hidden, _ = pad_packed_sequence(
+            packed_hidden, batch_first=True, total_length=event_ids.size(1)
+        )
         pooled, weights = self.attention(hidden, valid)
         return self.classifier(pooled), weights
 
