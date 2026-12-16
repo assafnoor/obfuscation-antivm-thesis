@@ -1,0 +1,86 @@
+import csv
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+import torch
+
+from log_sequence_dl.data import (
+    build_vocab, encode_sessions, load_sessions, sessionize_records,
+)
+from log_sequence_dl.synthetic import generate
+from log_sequence_dl.models import (
+    DeepLogLSTM, LogAnomalyLSTM, LogBERT,
+    PLELogGRUAttention, LogRobustBiLSTMAttention, CNNSequenceClassifier,
+)
+from log_sequence_dl.engine import run_benchmark
+from log_sequence_dl.cli import _verify_synthetic_chain
+
+def test_sessionization_preserves_order_inside_correlation_id():
+    records = [
+        {"ts": "2026-02-01T10:00:02Z", "seq": 2, "cid": "run-1", "actor": "a", "host": "h", "event": "analysis_completed"},
+        {"ts": "2026-02-01T10:00:01Z", "seq": 1, "cid": "run-1", "actor": "a", "host": "h", "event": "sample_submitted"},
+        {"ts": "2026-02-01T10:01:00Z", "seq": 3, "cid": "run-2", "actor": "a", "host": "h", "event": "access_granted"},
+        {"ts": "2026-02-01T10:01:02Z", "seq": 4, "cid": "run-2", "actor": "a", "host": "h", "event": "sample_submitted"},
+    ]
+    sessions = sessionize_records(records)
+    assert len(sessions) == 2
+    assert sessions[0]["events"] == ["sample_submitted", "analysis_completed"]
+    assert sessions[1]["events"] == ["access_granted", "sample_submitted"]
+
+def test_vocabulary_covers_registered_events_and_semantics():
+    from security.audit_events import CATALOGUE
+    vocab = build_vocab()
+    assert set(CATALOGUE).issubset(vocab["event_to_id"])
+    assert vocab["vocab_size"] == len(CATALOGUE) + 3
+    assert len(vocab["description_ids"]) == vocab["vocab_size"]
+    assert vocab["word_vocab_size"] > 2
+
+def test_synthetic_sessions_are_separate_from_event_label_records(tmp_path):
+    result = generate(tmp_path, normal_sessions=60, anomaly_sessions=36, seed=7)
+    assert result["sessions"] == 96
+    assert result["label_counts"] == {"0": 60, "1": 36}
+    _verify_synthetic_chain(result["log"])
+    labels = list(csv.DictReader(Path(result["labels"]).open(encoding="utf-8")))
+    assert len(labels) == 96
+    assert all("label" not in record for record in json.loads(
+        Path(result["log"]).read_text(encoding="utf-8").splitlines()[0]
+    ).items())
+
+def test_all_model_families_return_expected_shapes():
+    vocab = build_vocab()
+    x = torch.tensor([
+        [vocab["event_to_id"]["access_granted"], vocab["event_to_id"]["sample_submitted"], vocab["event_to_id"]["analysis_completed"], 0],
+        [vocab["event_to_id"]["log_rotated"], vocab["event_to_id"]["log_continued"], vocab["event_to_id"]["audit_verified"], 0],
+    ], dtype=torch.long)
+    desc = vocab["description_ids"]
+    assert DeepLogLSTM(vocab["vocab_size"])(x).shape == (2, 4, vocab["vocab_size"])
+    assert LogAnomalyLSTM(vocab["vocab_size"], desc, vocab["word_vocab_size"])(x).shape == (2, 4, vocab["vocab_size"])
+    logits, _ = LogBERT(vocab["vocab_size"], max_length=4)(x)
+    assert logits.shape == (2, 4, vocab["vocab_size"])
+    ple, _ = PLELogGRUAttention(desc, vocab["word_vocab_size"])(x)
+    robust, _ = LogRobustBiLSTMAttention(desc, vocab["word_vocab_size"])(x)
+    cnn = CNNSequenceClassifier(vocab["vocab_size"])(x)
+    assert ple.shape == robust.shape == cnn.shape == (2, 2)
+
+def test_end_to_end_six_model_benchmark(tmp_path):
+    generated = tmp_path / "source"
+    result = generate(generated, normal_sessions=80, anomaly_sessions=48, seed=19)
+    sessions = load_sessions(result["log"], result["labels"])
+    vocab = build_vocab()
+    encoded = encode_sessions(sessions, vocab, max_length=32)
+    report = run_benchmark(
+        encoded, vocab, tmp_path / "benchmark",
+        epochs=1, batch_size=16, test_size=0.25,
+        contamination=0.05, seed=5, device_name="cpu",
+    )
+    expected = {
+        "deeplog", "loganomaly", "logbert", "plelog_gru_attention",
+        "logrobust_bilstm_attention", "cnn_sequence",
+    }
+    assert set(report["results"]) == expected
+    assert Path(report["predictions_csv"]).exists()
+    assert all("f1" in report["results"][name] for name in expected)
+    assert all((tmp_path / "benchmark" / "models" / f"{name}.pt").exists()
+               for name in expected)
