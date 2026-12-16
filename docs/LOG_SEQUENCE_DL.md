@@ -135,7 +135,10 @@ audit records. The test labels are used only for metric calculation.
   quantile of their normal-training anomaly scores.
 - The PLELog-inspired variant uses the normal-only DeepLog teacher plus a
   limited labelled seed subset and confidence-weighted pseudo-labels.
-- LogRobust-inspired Bi-LSTM and CNN use the training labels.
+- LogRobust-inspired Bi-LSTM and CNN use the classifier-training labels.
+- The supervised/pseudo-supervised methods reserve a validation subset from
+  the outer training fold. Their decision thresholds are selected by validation
+  F1; that validation subset is never used to update classifier weights.
 - No test session is used to fit weights, vocabularies, score thresholds or
   pseudo-labels.
 
