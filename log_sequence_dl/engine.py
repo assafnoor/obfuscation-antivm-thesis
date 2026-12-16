@@ -331,8 +331,16 @@ def run_benchmark(encoded, vocab, output_dir, epochs=5, batch_size=32,
     test_rows = [encoded[index] for index in test_idx]
     y_test = labels[test_idx]
     normal_rows = [row for row in train_rows if row["label"] == 0]
-    if len(normal_rows) < 20:
-        raise ValueError("need at least 20 normal training sessions")
+    if len(normal_rows) < 25:
+        raise ValueError("need at least 25 normal training sessions for fitting and threshold calibration")
+    normal_fit_idx, normal_calibration_idx = train_test_split(
+        np.arange(len(normal_rows)), test_size=0.20,
+        random_state=seed + 200,
+    )
+    normal_fit_rows = [normal_rows[index] for index in normal_fit_idx]
+    normal_calibration_rows = [normal_rows[index] for index in normal_calibration_idx]
+    if len(normal_fit_rows) < 20 or len(normal_calibration_rows) < 5:
+        raise ValueError("insufficient normal sessions for model fitting or threshold calibration")
     device = torch.device(device_name)
     results, score_vectors, predictions = {}, {}, {}
     checkpoints = Path(output_dir) / "models"
@@ -340,8 +348,8 @@ def run_benchmark(encoded, vocab, output_dir, epochs=5, batch_size=32,
 
     # 1. DeepLog: next-event prediction, fitted only on normal sequences.
     deeplog = DeepLogLSTM(vocab["vocab_size"]).to(device)
-    _train_next_event(deeplog, normal_rows, device, epochs, batch_size, 0.002, seed)
-    normal_score = _score_next_event(deeplog, normal_rows, device, batch_size)
+    _train_next_event(deeplog, normal_fit_rows, device, epochs, batch_size, 0.002, seed)
+    normal_score = _score_next_event(deeplog, normal_calibration_rows, device, batch_size)
     test_score = _score_next_event(deeplog, test_rows, device, batch_size)
     threshold = _threshold_from_normal(normal_score, contamination)
     results["deeplog"], predictions["deeplog"] = evaluate_scores(
@@ -354,8 +362,8 @@ def run_benchmark(encoded, vocab, output_dir, epochs=5, batch_size=32,
     loganomaly = LogAnomalyLSTM(
         vocab["vocab_size"], vocab["description_ids"], vocab["word_vocab_size"]
     ).to(device)
-    _train_next_event(loganomaly, normal_rows, device, epochs, batch_size, 0.002, seed + 1)
-    normal_score = _score_next_event(loganomaly, normal_rows, device, batch_size)
+    _train_next_event(loganomaly, normal_fit_rows, device, epochs, batch_size, 0.002, seed + 1)
+    normal_score = _score_next_event(loganomaly, normal_calibration_rows, device, batch_size)
     test_score = _score_next_event(loganomaly, test_rows, device, batch_size)
     threshold = _threshold_from_normal(normal_score, contamination)
     results["loganomaly"], predictions["loganomaly"] = evaluate_scores(
@@ -366,8 +374,8 @@ def run_benchmark(encoded, vocab, output_dir, epochs=5, batch_size=32,
 
     # 3. LogBERT: masked event modelling plus normal-representation compactness.
     bert = LogBERT(vocab["vocab_size"], max_length=max(len(row["input_ids"]) for row in encoded)).to(device)
-    center = _train_logbert(bert, normal_rows, device, epochs, batch_size, seed + 2)
-    normal_score = _score_logbert(bert, normal_rows, center, device, batch_size)
+    center = _train_logbert(bert, normal_fit_rows, device, epochs, batch_size, seed + 2)
+    normal_score = _score_logbert(bert, normal_calibration_rows, center, device, batch_size)
     test_score = _score_logbert(bert, test_rows, center, device, batch_size)
     threshold = _threshold_from_normal(normal_score, contamination)
     results["logbert"], predictions["logbert"] = evaluate_scores(
@@ -404,9 +412,6 @@ def run_benchmark(encoded, vocab, output_dir, epochs=5, batch_size=32,
     )
     teacher_train_scores = _score_next_event(
         ple_teacher, classifier_train_rows, device, batch_size
-    )
-    teacher_val_scores = _score_next_event(
-        ple_teacher, classifier_val_rows, device, batch_size
     )
     teacher_normal_scores = np.asarray([
         score for row, score in zip(classifier_train_rows, teacher_train_scores)
@@ -507,6 +512,8 @@ def run_benchmark(encoded, vocab, output_dir, epochs=5, batch_size=32,
         "dataset_sessions": len(encoded),
         "training_sessions": len(train_rows),
         "training_normal_sessions": len(normal_rows),
+        "unsupervised_fit_normal_sessions": len(normal_fit_rows),
+        "normal_threshold_calibration_sessions": len(normal_calibration_rows),
         "classifier_training_sessions": len(classifier_train_rows),
         "classifier_validation_sessions": len(classifier_val_rows),
         "classifier_epochs": classifier_epochs,
@@ -518,7 +525,7 @@ def run_benchmark(encoded, vocab, output_dir, epochs=5, batch_size=32,
         "batch_size": batch_size,
         "max_sequence_length": max(len(row["input_ids"]) for row in encoded),
         "split": "stratified random holdout; synthetic session-level evaluation",
-        "thresholding": "DeepLog/LogAnomaly/LogBERT use normal-training score quantiles; classifier thresholds are selected by validation F1 on a held-out subset of training data",
+        "thresholding": "DeepLog/LogAnomaly/LogBERT use a held-out normal-only calibration subset from the outer training fold; classifier thresholds are selected by validation F1 on a separate held-out subset of training data",
         "classifier_threshold_calibration": classifier_thresholds,
         "plelog_label_estimation": {
             "known_label_fraction_per_class": 0.30,
