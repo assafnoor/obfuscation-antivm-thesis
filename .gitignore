@@ -63,3 +63,7 @@ data/log_anomaly/scored_windows.csv
 data/log_anomaly/training_report.json
 data/log_anomaly/benchmark.json
 models/artifacts/log_anomaly/*.tmp
+
+# ЛР 8 — generated sequence datasets, benchmark outputs and checkpoints
+data/log_sequence_dl/generated/
+data/log_sequence_dl/benchmark/
